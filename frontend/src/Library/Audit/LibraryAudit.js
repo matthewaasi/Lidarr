@@ -15,7 +15,7 @@ const fileSize = (bytes) => `${bytes.toLocaleString()} bytes (${(bytes / 1024 / 
 const duration = (seconds) => (seconds > 0 ? `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}` : 'Unknown');
 
 class LibraryAudit extends Component {
-  state = { records: [], total: 0, page: 1, status: 'pending', kind: 'all', versions: true, duplicates: true, fingerprints: false, loading: true, busy: false, scanning: false, scanProgress: null, scanStatus: null, progressError: '', error: '', confirmId: null, selectedIds: [], deleteTarget: null, deleteFileIds: [], deletionPreview: null, confirmAllCopies: false };
+  state = { records: [], total: 0, page: 1, status: 'pending', kind: 'all', versions: true, duplicates: true, fingerprints: false, loading: true, busy: false, exporting: false, scanning: false, scanProgress: null, scanStatus: null, progressError: '', error: '', confirmId: null, selectedIds: [], deleteTarget: null, deleteFileIds: [], deletionPreview: null, confirmAllCopies: false };
 
   componentDidMount() {
     this.mounted = true;
@@ -74,6 +74,21 @@ class LibraryAudit extends Component {
   };
 
   onFilter = (event) => this.setState({ [event.target.name]: event.target.value, page: 1, error: '' }, this.onLoad);
+
+  onExport = () => {
+    const { status, kind } = this.state;
+    this.setState({ exporting: true, error: '' });
+    this.request({ url: '/libraryaudit/export', data: { status, kind }, dataType: 'text' }, (csv) => {
+      const blob = new Blob([csv.startsWith('\uFEFF') ? csv : `\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'library-audit.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.setState({ exporting: false });
+    }, (xhr) => this.setState({ exporting: false, error: featureError(xhr) }));
+  };
 
   onDecide = (row, action) => {
     this.setState({ busy: true, error: '', confirmId: null });
@@ -202,6 +217,7 @@ class LibraryAudit extends Component {
   };
 
   render() {
+    const { exporting } = this.state;
     const { records, total, page, status, kind, versions, duplicates, fingerprints, loading, busy, scanning, error, confirmId, selectedIds, deleteTarget, deleteFileIds, deletionPreview, confirmAllCopies } = this.state;
     const deleteRows = records.filter((row) => (deleteTarget === 'selected' ? selectedIds.includes(row.id) : row.id === deleteTarget));
     const deleteFiles = [...new Map(deleteRows.filter((row) => row.status !== 'resolved').flatMap((row) => row.evidence.files).map((file) => [file.id, file])).values()];
@@ -254,6 +270,7 @@ class LibraryAudit extends Component {
                 <option value="all">All types</option><option value="version">Duration and version mismatches</option><option value="duplicate">Exact duplicates</option><option value="errors">Inspection errors</option>
               </select></label>
             <span>{total} findings</span>
+            <button type="button" disabled={loading || busy || exporting} onClick={this.onExport}>{exporting ? 'Exporting…' : 'Export CSV'}</button>
           </div>
           <div className={styles.toolbar}>
             <label>
