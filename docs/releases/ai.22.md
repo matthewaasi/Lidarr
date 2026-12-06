@@ -1,5 +1,15 @@
-# Lidarr 3.2.1.5196-ai.22
+# Lidarr 3.2.1.5196-ai.22 — Selected-File Automatic Import Retry
 
-In **Unmapped Files**, check one or more rows and click **Retry Automatic Import** to retry those files. Leave all rows unchecked to retry all unmapped files.
+Retry Automatic Import in Unmapped Files can now be limited to specific checked files instead of all unmapped files.
 
-Load the attached Linux amd64 image with `docker load -i lidarr-ai-3.2.1.5196-ai.22-amd64.tar.gz`, then recreate your Lidarr container with `lidarr-ai:3.2.1.5196-ai.22` and your existing appdata, database and volume mappings.
+## What changed
+
+- **Selected-file retry** - in **Unmapped Files**, check one or more rows and click **Retry Automatic Import** to retry those files.
+- **Retry all unchanged** - leave all rows unchecked to retry all unmapped files.
+
+## Installation
+
+1. Back up appdata and any external PostgreSQL database.
+2. Load the image: `docker load -i lidarr-ai-3.2.1.5196-ai.22-amd64.tar.gz`.
+3. Recreate the container with image `lidarr-ai:3.2.1.5196-ai.22`, preserving existing appdata, database and volume mappings.
+4. Hard-refresh the browser.

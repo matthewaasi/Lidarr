@@ -1,40 +1,28 @@
-# Lidarr 3.2.1.5196-ai.5 — Complete-release protection and queue severity
+# Lidarr 3.2.1.5196-ai.5 — Complete-Release Protection and Queue Severity
 
-## Changes since ai.4
+New downloads missing expected tracks can no longer be imported automatically, and queue severity is now color-coded: definitive errors show red while review proposals and uncertainty stay yellow.
 
-- Blocked automatic import of new downloads missing expected tracks, including a one-file download identified as a two-track single; errors show missing counts and titles.
-- Allowed matched existing library tracks to contribute to completeness while preserving library-rescan behavior.
-- Marked definitive AI non-matches, inference failures and definite missing-track errors red; review proposals and uncertainty remain yellow.
-- Preserved Manual Import for error rows, prevented automatic preselection of error proposals, and kept an extra true non-match from being hidden by a complete album count.
+## What changed
 
-## Feature summary
+- **Automatic import of incomplete downloads blocked** - new downloads missing expected tracks can no longer be imported automatically, including a one-file download identified as a two-track single; errors now show the missing counts and titles.
+- **Matched library tracks count toward completeness** - matched existing library tracks can contribute to completeness while library-rescan behavior is preserved.
+- **Red errors versus yellow review warnings** - definitive AI non-matches, inference failures and definite missing-track errors are marked red; review proposals and uncertainty remain yellow.
+- **Manual Import kept safe for error rows** - Manual Import is preserved for error rows, automatic preselection of error proposals is prevented, and an extra true non-match can no longer be hidden by a complete album count.
 
-- LM Studio album/track identification with Review and Automatic modes, strict result validation and configurable request settings.
-- Native release-type search buttons on artist pages.
-- Persistent saved AI decisions for Manual Import previews, with explicit fresh mapping.
-- Retry AI is separate from Refresh; unavailable-provider warning spam is suppressed without deleting configuration.
-- Complete-release protection and red errors versus yellow review warnings.
+## Installation
 
-## Install on Unraid
+1. Back up appdata and any external PostgreSQL database.
+2. Load the image: `docker load -i lidarr-ai-3.2.1.5196-ai.5-amd64.tar.gz`.
+3. Recreate the container with image `lidarr-ai:3.2.1.5196-ai.5`, preserving existing appdata, database and volume mappings.
+4. Hard-refresh the browser.
 
-Download `lidarr-ai-3.2.1.5196-ai.5-amd64.tar.gz`, copy it to your server, and load it:
-
-```sh
-docker load -i /path/to/lidarr-ai-3.2.1.5196-ai.5-amd64.tar.gz
-```
-
-Set the existing container’s Repository to `lidarr-ai:3.2.1.5196-ai.5`, preserve its mappings/settings, apply, and hard-refresh the browser. Read the included installation instructions before enabling automatic operations.
-
-## Compatibility and historical limitations
+## Notes
 
 - Linux amd64 image, based on upstream Lidarr v3.2.1.5196 and the pinned LinuxServer nightly runtime. Assembly version remains 3.2.1.5196 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.
-- Back up appdata and any external PostgreSQL databases before upgrading; rollback across migrations can require a database restore. Historical releases can lack later fixes and should not be used as a casual downgrade path.
+- Rollback across migrations can require a database restore. Historical releases can lack later fixes and should not be used as a casual downgrade path.
 - Known historical limitation: staged AI requests were added in ai.6; large prompts in this version can exceed the model context.
-- Test counts describe each original build’s recorded verification, not a fresh rerun during this repository reorganization. Linux container execution and third-party plugin behavior require runtime verification.
-
-## Verification and provenance
-
-75 backend and 19 frontend tests passed.
-
-Original build date: 2026-11-09T19:44:49.992Z. The Docker image and `lidarr-ai-3.2.1.5196-ai.5-build-source.tar.gz` are the original build artifacts; their bytes are checked against the original checksum records. GitHub’s automatic source downloads contain the matching application snapshot plus the reorganized publication documentation. New publication commits/tags replace the former mixed repository history; original build metadata is retained for provenance. No application code was rebuilt or changed during this reorganization.
+- Read the included installation instructions before enabling automatic operations.
+- Verification for this build: 75 backend and 19 frontend tests passed.
+- Test counts describe each original build's recorded verification, not a fresh rerun during this repository reorganization. Linux container execution and third-party plugin behavior require runtime verification.
+- Original build date: 2026-11-09T19:44:49.992Z. The Docker image and `lidarr-ai-3.2.1.5196-ai.5-build-source.tar.gz` are the original build artifacts; their bytes are checked against the original checksum records. GitHub's automatic source downloads contain the matching application snapshot plus the reorganized publication documentation. New publication commits/tags replace the former mixed repository history; original build metadata is retained for provenance. No application code was rebuilt or changed during this reorganization.
