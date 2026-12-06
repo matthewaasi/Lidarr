@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -76,6 +77,15 @@ jobs:
         run: |
           archive="lidarr-ai-$VERSION-amd64.tar.gz"
           docker save "lidarr-ai:$VERSION" | gzip -1 > "$archive"
-          gh release create "v$VERSION" "$archive" --prerelease \
+          gh release create "v$VERSION" "$archive" \
             --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
             --notes-file docs/releases/4.0-ai.33.md
+      - name: Publish image to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+          docker tag "lidarr-ai:$VERSION" "ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          docker tag "lidarr-ai:$VERSION" "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
+          docker push "ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          docker push "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
