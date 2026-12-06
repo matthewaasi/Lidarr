@@ -83,14 +83,25 @@ class QueueConnector extends Component {
   }
 
   componentDidUpdate(prevProps) {
-    if (hasDifferentItems(prevProps.items, this.props.items)) {
-      const albumIds = selectUniqueIds(this.props.items, 'albumId');
+    const albumIds = selectUniqueIds(this.props.items, 'albumId');
 
+    if (hasDifferentItems(prevProps.items, this.props.items)) {
       if (albumIds.length) {
         this.props.fetchAlbums({ albumIds });
       } else {
         this.props.clearAlbums();
       }
+    } else if (
+      albumIds.length &&
+      !this.props.isAlbumsPopulated &&
+      !this.props.isAlbumsFetching &&
+      !this.props.albumsError
+    ) {
+      // A queue fetch that resolves after the page unmounts can restore the
+      // items without any change in ids, and unmounting also clears the
+      // albums section. Without this the albums required to render the rows
+      // are never fetched and the page renders blank.
+      this.props.fetchAlbums({ albumIds });
     }
 
     if (
