@@ -88,9 +88,11 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Manual
 
         public List<ManualImportItem> GetMediaFiles(string path, string downloadId, Artist artist, FilterFilesType filter, bool replaceExistingFiles)
         {
+            TrackedDownload trackedDownload = null;
+
             if (downloadId.IsNotNullOrWhiteSpace())
             {
-                var trackedDownload = _trackedDownloadService.Find(downloadId);
+                trackedDownload = _trackedDownloadService.Find(downloadId);
 
                 if (trackedDownload == null)
                 {
@@ -125,7 +127,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Manual
                     UseCachedIdentificationOnly = true
                 };
 
-                var decisions = _importDecisionMaker.GetImportDecisions(files, null, null, config);
+                var decisions = _importDecisionMaker.GetImportDecisions(files, BuildDownloadOverrides(trackedDownload), null, config);
 
                 if (decisions.Any())
                 {
@@ -151,6 +153,24 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Manual
             return ProcessFolder(path, downloadId, artist, filter, replaceExistingFiles);
         }
 
+        // Trust the album a download was grabbed for, when the grab maps to exactly one album,
+        // over the album re-derived from the file's own tags. Returns null when there is no
+        // tracked download or the grab covered several albums, so tag-based matching stands.
+        private static IdentificationOverrides BuildDownloadOverrides(TrackedDownload trackedDownload)
+        {
+            var remoteAlbum = trackedDownload?.RemoteAlbum;
+            if (remoteAlbum == null || remoteAlbum.Albums.Count != 1)
+            {
+                return null;
+            }
+
+            return new IdentificationOverrides
+            {
+                Artist = remoteAlbum.Artist,
+                Album = remoteAlbum.Albums[0]
+            };
+        }
+
         private List<ManualImportItem> ProcessFolder(string folder, string downloadId, Artist artist, FilterFilesType filter, bool replaceExistingFiles)
         {
             DownloadClientItem downloadClientItem = null;
@@ -165,6 +185,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Manual
                 _logger.Warn(e, "Unable to find artist from title");
             }
 
+            Album grabbedAlbum = null;
             if (downloadId.IsNotNullOrWhiteSpace())
             {
                 var trackedDownload = _trackedDownloadService.Find(downloadId);
@@ -174,13 +195,16 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Manual
                 {
                     artist = trackedDownload.RemoteAlbum?.Artist;
                 }
+
+                grabbedAlbum = BuildDownloadOverrides(trackedDownload)?.Album;
             }
 
             var artistFiles = _diskScanService.GetAudioFiles(folder).ToList();
 
             var idOverrides = new IdentificationOverrides
             {
-                Artist = artist
+                Artist = artist,
+                Album = grabbedAlbum
             };
             var itemInfo = new ImportDecisionMakerInfo
             {
