@@ -20,13 +20,13 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 - Progressive interactive search with checked result batches, processed/total counts, cancellation on close, and pages of 100 results. Matching rules and final ranking are unchanged.
 
-- LM Studio album/track identification with Review and Automatic modes, strict result validation and configurable request settings.
+- AI album/track identification through any OpenAI-compatible server, with Review and Automatic modes, strict result validation and configurable request settings.
 - Native release-type search buttons on artist pages.
 - Persistent saved AI decisions for Manual Import previews, with explicit fresh mapping.
 - Retry Matching is separate from Refresh; unavailable-provider warning spam is suppressed without deleting configuration.
 - Complete-release protection and red errors versus yellow review warnings.
 - Bounded, staged AI requests and adaptive context/output-limit subdivision.
-- Settings-selectable Original, LM Studio, and native-first/AI-fallback identification with native score and AI settings.
+- Settings-selectable Original, AI (OpenAI-compatible), and native-first/AI-fallback identification with native score and AI settings.
 - Optional native Unique Singles cleanup, a separate Singles Review page, and monitoring restoration when coverage disappears.
 - Queue AI disposition summary and a seconds-based scheduled refresh interval (1–86,400 seconds; default 60). Existing minute-based settings retain their duration.
 - Manual track selection works when no release was identified.
@@ -34,9 +34,9 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 ## Download and install
 
-Load the ai.22 Docker archive with `docker load -i lidarr-ai-3.2.1.5196-ai.22-amd64.tar.gz` and use image tag `lidarr-ai:3.2.1.5196-ai.22`. Preserve your existing appdata, media paths and database settings. See the [ai.22 release notes](docs/releases/ai.22.md).
+Load the ai.34 Docker archive with `docker load -i lidarr-ai-4.0.0.5247-ai.34-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5247-ai.34`. Preserve your existing appdata, media paths and database settings. See the [ai.34 release notes](docs/releases/ai.34.md).
 
-- Linux amd64 image, based on upstream Lidarr v3.2.1.5196 and the pinned LinuxServer nightly runtime. Assembly version remains 3.2.1.5196 for plugin compatibility.
+- Linux amd64 image, based on upstream Lidarr v4.0.0.5247 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5247 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.
 - This version includes migration 82 for Singles Review. Unique Singles starts off; disable the external plugin’s cleanup actions before enabling the native feature.
 - Migration 83 adds Library Audit findings. Audit scans do not change music or monitoring. File removal requires explicit selection, a preview and confirmation.
