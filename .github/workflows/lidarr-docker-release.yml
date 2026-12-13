@@ -67,7 +67,7 @@ jobs:
             | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
       - name: Test search, audit, AI import, and retagging
         run: |
-          docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0.404 \
+          docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0.405 \
             dotnet test src/NzbDrone.Core.Test/Lidarr.Core.Test.csproj -c Release -f net10.0 \
             -p:RuntimeIdentifiers=linux-x64 -p:SolutionDir=/src/src/ \
             --filter 'FullyQualifiedName~IndexerSearchTests|FullyQualifiedName~MediaFiles.LibraryAudit|FullyQualifiedName~TrackImport.Identification|FullyQualifiedName~AudioTagServiceFixture'

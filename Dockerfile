@@ -7,7 +7,7 @@ COPY tsconfig.json ./
 COPY frontend/ frontend/
 RUN node node_modules/webpack/bin/webpack.js --config frontend/build/webpack.config.js --env production
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS backend
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS backend
 WORKDIR /src
 COPY global.json .editorconfig ./
 COPY src/ src/
