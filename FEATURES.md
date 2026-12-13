@@ -1,4 +1,4 @@
-# Features — 3.2.1.5196-ai.19
+# Features — 4.0.0.5247-ai.35
 
 - Album-wide AI reconciliation resolves conflicting file-stage choices before fresh mapping against one release. Unmatched files retain independent no-match decisions.
 
@@ -21,7 +21,7 @@
 
 ## Compatibility
 
-- Linux amd64 image, based on upstream Lidarr v3.2.1.5196 and the pinned LinuxServer nightly runtime. Assembly version remains 3.2.1.5196 for plugin compatibility.
+- Linux amd64 image, based on upstream Lidarr v4.0.0.5247 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5247 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.
 - This version includes migration 82 for Singles Review. Unique Singles starts off; disable the external plugin’s cleanup actions before enabling the native feature.
 - Migration 83 adds Library Audit findings. Library Audit reports evidence without changing music or monitoring.
