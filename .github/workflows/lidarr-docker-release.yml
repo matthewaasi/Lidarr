@@ -2,7 +2,7 @@ name: Lidarr Docker release
 
 on:
   push:
-    branches: ['release/4.0-ai.33']
+    branches: ['release/4.0-ai.34']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: 4.0.0.5247-ai.33
+      VERSION: 4.0.0.5247-ai.34
     steps:
       - uses: actions/checkout@v4
       - name: Build and smoke-test the Linux amd64 image
@@ -38,9 +38,9 @@ jobs:
           done
           docker logs lidarr-smoke
           exit 1
-      - name: Test an SQLite upgrade from ai.29
+      - name: Test an SQLite upgrade from ai.33
         run: |
-          old_version=3.2.1.5196-ai.29
+          old_version=4.0.0.5247-ai.33
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$old_version/lidarr-ai-$old_version-amd64.tar.gz" | docker load
           docker volume create lidarr-upgrade
           trap 'docker rm -f lidarr-upgrade-test >/dev/null 2>&1 || true; docker volume rm lidarr-upgrade >/dev/null' EXIT
@@ -82,7 +82,7 @@ jobs:
           else
             gh release create "v$VERSION" "$archive" \
               --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
-              --notes-file docs/releases/4.0-ai.33.md
+              --notes-file docs/releases/ai.34.md
           fi
       - name: Publish image to GHCR
         env:
