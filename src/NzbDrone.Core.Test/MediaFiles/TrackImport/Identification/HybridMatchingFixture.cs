@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Moq;
@@ -19,7 +19,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
     public class HybridMatchingFixture
     {
         private Mock<IConfigService> _config;
-        private Mock<ILmStudioMatcher> _lm;
+        private Mock<IAiMatcher> _lm;
         private Mock<ICandidateService> _candidates;
         private IdentificationService _service;
         private LocalTrack _file;
@@ -34,7 +34,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             _config.SetupGet(c => c.AllowFingerprinting).Returns(AllowFingerprinting.Never);
             _config.SetupGet(c => c.OriginalAlbumMatchPercent).Returns(80);
             _config.SetupGet(c => c.OriginalTrackMatchPercent).Returns(60);
-            _lm = new Mock<ILmStudioMatcher>();
+            _lm = new Mock<IAiMatcher>();
             var artist = new Artist { Metadata = new ArtistMetadata { Name = "Artist", ForeignArtistId = "artist" } };
             var album = new Album { Id = 10, Title = "Album", Artist = artist, ArtistMetadata = artist.Metadata };
             var track = new Track { Id = 1, Title = "Song", Duration = 180000, AlbumReleaseId = 20, TrackNumber = "1", AbsoluteTrackNumber = 1, MediumNumber = 1 };

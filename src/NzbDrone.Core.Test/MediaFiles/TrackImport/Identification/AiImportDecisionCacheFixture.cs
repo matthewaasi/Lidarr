@@ -123,7 +123,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         {
             _file.Release = null;
             _file.Tracks.Clear();
-            _file.AiMatch = new AiMatchResult { Reason = "AI matching failed: LM Studio returned HTTP 400" };
+            _file.AiMatch = new AiMatchResult { Reason = "AI matching failed: the AI server returned HTTP 400" };
             Save();
             var result = _cache.Read(new List<LocalTrack> { PreviewFile() }).Single();
             Assert.That(result.Item.AiMatch.Reason, Does.Contain("HTTP 400"));

@@ -7,13 +7,13 @@
 - Search-scoped matching and album-state caches, bounded workers, stable ordered progress, full interactive rejection details, and processing throughput/stage timings.
 - Live Library Audit phase percentages and counters; running task cancellation and named search progress remain available.
 
-- LM Studio album/track identification with Review and Automatic modes, strict result validation and configurable request settings.
+- AI album/track identification through any OpenAI-compatible server, with Review and Automatic modes, strict result validation and configurable request settings.
 - Native release-type search buttons on artist pages.
 - Persistent saved AI decisions for Manual Import previews, with explicit fresh mapping.
 - Retry Matching is separate from Refresh; unavailable-provider warning spam is suppressed without deleting configuration.
 - Complete-release protection and red errors versus yellow review warnings.
 - Bounded, staged AI requests and adaptive context/output-limit subdivision.
-- Settings-selectable Original, LM Studio, and native-first/AI-fallback identification with native score and AI settings.
+- Settings-selectable Original, AI (OpenAI-compatible), and native-first/AI-fallback identification with native score and AI settings.
 - Optional native Unique Singles cleanup, a separate Singles Review page, and monitoring restoration when coverage disappears.
 - Queue AI disposition summary and a seconds-based scheduled refresh interval (1–86,400 seconds; default 60). Existing minute-based settings retain their duration.
 - Manual track selection works when no release was identified.

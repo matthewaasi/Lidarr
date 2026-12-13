@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Moq;
 using NLog;
@@ -60,7 +60,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             candidateService.Setup(x => x.GetDbCandidatesFromTags(It.IsAny<LocalAlbumRelease>(), It.IsAny<IdentificationOverrides>(), false)).Returns(candidates);
             var tracks = new Mock<ITrackService>();
             tracks.Setup(x => x.GetTracksByReleases(It.IsAny<List<int>>())).Returns(new List<Track>());
-            var lm = new Mock<ILmStudioMatcher>(MockBehavior.Strict);
+            var lm = new Mock<IAiMatcher>(MockBehavior.Strict);
             var service = new IdentificationService(tracks.Object, new Mock<ITrackGroupingService>().Object, new Mock<IFingerprintingService>().Object, new Mock<IAudioTagService>().Object, new Mock<IAugmentingService>().Object, candidateService.Object, config.Object, lm.Object, LogManager.GetLogger("test"));
             var local = new LocalTrack
             {
@@ -85,12 +85,12 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         public void saved_lm_studio_settings_should_override_environment_defaults()
         {
             var config = new Mock<IConfigService>();
-            config.SetupGet(x => x.LmStudioBaseUrl).Returns("http://localhost:1234/v1");
-            config.SetupGet(x => x.LmStudioModel).Returns("selected-model");
-            config.SetupGet(x => x.LmStudioMode).Returns("Automatic");
-            config.SetupGet(x => x.LmStudioConfidencePercent).Returns(97);
-            config.Setup(x => x.IsDefined("LmStudioConfidencePercent")).Returns(true);
-            var settings = new LmStudioSettingsProvider(config.Object).GetSettings();
+            config.SetupGet(x => x.AiBaseUrl).Returns("http://localhost:1234/v1");
+            config.SetupGet(x => x.AiModel).Returns("selected-model");
+            config.SetupGet(x => x.AiMode).Returns("Automatic");
+            config.SetupGet(x => x.AiConfidencePercent).Returns(97);
+            config.Setup(x => x.IsDefined("AiConfidencePercent")).Returns(true);
+            var settings = new AiSettingsProvider(config.Object).GetSettings();
             Assert.That(settings.BaseUrl, Is.EqualTo("http://localhost:1234/v1"));
             Assert.That(settings.Model, Is.EqualTo("selected-model"));
             Assert.That(settings.Automatic, Is.True);

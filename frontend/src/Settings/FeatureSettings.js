@@ -106,8 +106,8 @@ class FeatureSettings extends Component {
                         disabled={busy} onChange={this.onChange}
                       >
                         <option value="Original">Original Lidarr</option>
-                        <option value="LmStudio">LM Studio</option>
-                        <option value="Hybrid">Lidarr first, LM Studio fallback</option>
+                        <option value="Ai">AI (OpenAI-compatible)</option>
+                        <option value="Hybrid">Lidarr first, AI fallback</option>
                       </select>
                     </label>
                     <label className={styles.field}>
@@ -117,28 +117,28 @@ class FeatureSettings extends Component {
                       >
                         <option value="Inherit">Same as automatic</option>
                         <option value="Original">Original Lidarr</option>
-                        <option value="LmStudio">LM Studio</option>
-                        <option value="Hybrid">Lidarr first, LM Studio fallback</option>
+                        <option value="Ai">AI (OpenAI-compatible)</option>
+                        <option value="Hybrid">Lidarr first, AI fallback</option>
                       </select>
                     </label>
-                    <p>Engine changes apply to future identification and explicit retries. Saved AI proposals keep their original model label. Original Lidarr does not contact LM Studio. Hybrid tries native matching first using the thresholds below (80% album by default), then sends the whole release to LM Studio only if identification or completeness checks fail. Other import rejections do not trigger AI.</p>
+                    <p>Engine changes apply to future identification and explicit retries. Saved AI proposals keep their original model label. Original Lidarr makes no AI requests. Hybrid tries native matching first using the thresholds below (80% album by default), then sends the whole release to the AI model only if identification or completeness checks fail. Other import rejections do not trigger AI.</p>
                     <p>Opening Manual Import can show saved AI results. Map Tracks runs fresh matching with the manual method. Retry Matching uses the automatic method. AI fallback uses the Review or Automatic setting below; native matches are not held by AI Review mode.</p>
                     <h3>Native Lidarr thresholds (Original and Hybrid)</h3>
                     {this.field('originalAlbumMatchPercent', 'Minimum album match score (%)', { type: 'number', min: 1, max: 100, required: true }, 'Default 80%. A weighted metadata similarity score, not an AI probability.')}
                     {this.field('originalTrackMatchPercent', 'Minimum track match score (%)', { type: 'number', min: 1, max: 100, required: true }, 'Default 60%, matching stock Lidarr. Missing-track protection applies with either engine.')}
-                    <h3>LM Studio</h3>
-                    {this.field('lmStudioBaseUrl', 'Server API URL', { type: 'url', required: data.matchingEngine !== 'Original' || ['LmStudio', 'Hybrid'].includes(data.manualMatchingEngine) }, 'Include /v1, for example http://10.0.0.88:1234/v1.')}
-                    {this.field('lmStudioModel', 'Model identifier', { required: data.matchingEngine !== 'Original' || ['LmStudio', 'Hybrid'].includes(data.manualMatchingEngine) }, 'Use the exact model ID shown by LM Studio.')}
+                    <h3>AI model (OpenAI-compatible)</h3>
+                    {this.field('aiBaseUrl', 'Server API URL', { type: 'url', required: data.matchingEngine !== 'Original' || ['Ai', 'Hybrid'].includes(data.manualMatchingEngine) }, 'Any OpenAI-compatible server (OpenAI, LM Studio, Ollama, vLLM…). Include /v1, for example https://api.openai.com/v1.')}
+                    {this.field('aiModel', 'Model identifier', { required: data.matchingEngine !== 'Original' || ['Ai', 'Hybrid'].includes(data.manualMatchingEngine) }, 'Use the exact model ID your server accepts.')}
                     <label className={styles.field}>
-                      <span>LM Studio import mode</span>
-                      <select name="lmStudioMode" value={data.lmStudioMode}
+                      <span>AI import mode</span>
+                      <select name="aiMode" value={data.aiMode}
                         disabled={busy} onChange={this.onChange}
                       >
                         <option value="Review">Review</option>
                         <option value="Automatic">Automatic</option>
                       </select>
                     </label>
-                    {this.field('lmStudioConfidencePercent', 'Minimum AI confidence (%)', { type: 'number', min: 1, max: 100, required: true })}
+                    {this.field('aiConfidencePercent', 'Minimum AI confidence (%)', { type: 'number', min: 1, max: 100, required: true })}
                     <p>Saved server, model, mode and confidence values override the corresponding Docker environment defaults. Staging, timeout and API-key environment settings remain available.</p>
                   </>
                 )}

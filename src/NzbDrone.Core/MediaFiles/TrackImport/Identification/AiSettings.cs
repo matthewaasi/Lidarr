@@ -4,12 +4,12 @@ using NzbDrone.Core.Configuration;
 
 namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 {
-    public interface ILmStudioSettingsProvider
+    public interface IAiSettingsProvider
     {
-        LmStudioSettings GetSettings();
+        AiSettings GetSettings();
     }
 
-    public class LmStudioSettings
+    public class AiSettings
     {
         public string BaseUrl { get; set; }
         public string Model { get; set; }
@@ -29,12 +29,12 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
                 !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
             {
-                throw new ArgumentException("Set LIDARR_AI_BASE_URL to the LM Studio HTTP(S) API base URL, including /v1");
+                throw new ArgumentException("Set LIDARR_AI_BASE_URL to your OpenAI-compatible HTTP(S) API base URL, including /v1");
             }
 
             if (string.IsNullOrWhiteSpace(Model))
             {
-                throw new ArgumentException("Set LIDARR_AI_MODEL to the model identifier shown in LM Studio");
+                throw new ArgumentException("Set LIDARR_AI_MODEL to the model identifier accepted by your OpenAI-compatible server");
             }
 
             if (TimeoutSeconds < 1 || TimeoutSeconds > 1800 ||
@@ -53,27 +53,27 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
         }
     }
 
-    public class LmStudioSettingsProvider : ILmStudioSettingsProvider
+    public class AiSettingsProvider : IAiSettingsProvider
     {
         private readonly IConfigService _config;
 
-        public LmStudioSettingsProvider(IConfigService config)
+        public AiSettingsProvider(IConfigService config)
         {
             _config = config;
         }
 
-        public LmStudioSettings GetSettings()
+        public AiSettings GetSettings()
         {
-            var mode = !string.IsNullOrWhiteSpace(_config.LmStudioMode) ? _config.LmStudioMode : Environment.GetEnvironmentVariable("LIDARR_AI_MODE") ?? "Review";
+            var mode = !string.IsNullOrWhiteSpace(_config.AiMode) ? _config.AiMode : Environment.GetEnvironmentVariable("LIDARR_AI_MODE") ?? "Review";
             if (!mode.Equals("Review", StringComparison.OrdinalIgnoreCase) && !mode.Equals("Automatic", StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException("LIDARR_AI_MODE must be Review or Automatic");
             }
 
-            var settings = new LmStudioSettings
+            var settings = new AiSettings
             {
-                BaseUrl = !string.IsNullOrWhiteSpace(_config.LmStudioBaseUrl) ? _config.LmStudioBaseUrl : Environment.GetEnvironmentVariable("LIDARR_AI_BASE_URL"),
-                Model = !string.IsNullOrWhiteSpace(_config.LmStudioModel) ? _config.LmStudioModel : Environment.GetEnvironmentVariable("LIDARR_AI_MODEL"),
+                BaseUrl = !string.IsNullOrWhiteSpace(_config.AiBaseUrl) ? _config.AiBaseUrl : Environment.GetEnvironmentVariable("LIDARR_AI_BASE_URL"),
+                Model = !string.IsNullOrWhiteSpace(_config.AiModel) ? _config.AiModel : Environment.GetEnvironmentVariable("LIDARR_AI_MODEL"),
                 ApiKey = Environment.GetEnvironmentVariable("LIDARR_AI_API_KEY"),
                 ReasoningEffort = Environment.GetEnvironmentVariable("LIDARR_AI_REASONING_EFFORT") ?? "none",
                 MaxOutputTokens = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_MAX_OUTPUT_TOKENS") ?? "4096", CultureInfo.InvariantCulture),
@@ -84,9 +84,9 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 StageRequestCharacters = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_STAGE_CHARACTERS") ?? "18000", CultureInfo.InvariantCulture),
                 StageFileCount = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_STAGE_FILES") ?? "8", CultureInfo.InvariantCulture)
             };
-            if (_config.IsDefined("LmStudioConfidencePercent"))
+            if (_config.IsDefined("AiConfidencePercent") || _config.IsDefined("LmStudioConfidencePercent"))
             {
-                settings.MinimumConfidence = _config.LmStudioConfidencePercent / 100.0;
+                settings.MinimumConfidence = _config.AiConfidencePercent / 100.0;
             }
 
             settings.Validate();

@@ -20,13 +20,13 @@ using NzbDrone.Core.Parser.Model;
 namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
 {
     [TestFixture]
-    public class LmStudioMatcherFixture
+    public class AiMatcherFixture
     {
-        private Mock<ILmStudioSettingsProvider> _settingsProvider;
-        private Mock<ILmStudioClient> _client;
+        private Mock<IAiSettingsProvider> _settingsProvider;
+        private Mock<IAiClient> _client;
         private Mock<IAiMatchAudit> _audit;
-        private LmStudioSettings _settings;
-        private LmStudioMatcher _matcher;
+        private AiSettings _settings;
+        private AiMatcher _matcher;
         private LocalAlbumRelease _local;
         private List<CandidateAlbumRelease> _candidates;
         private JObject _answer;
@@ -34,12 +34,12 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [SetUp]
         public void Setup()
         {
-            _settings = new LmStudioSettings { BaseUrl = "http://localhost:1234/v1", Model = "test-model", Automatic = true };
-            _settingsProvider = new Mock<ILmStudioSettingsProvider>();
+            _settings = new AiSettings { BaseUrl = "http://localhost:1234/v1", Model = "test-model", Automatic = true };
+            _settingsProvider = new Mock<IAiSettingsProvider>();
             _settingsProvider.Setup(s => s.GetSettings()).Returns(_settings);
-            _client = new Mock<ILmStudioClient>();
+            _client = new Mock<IAiClient>();
             _audit = new Mock<IAiMatchAudit>();
-            _matcher = new LmStudioMatcher(_settingsProvider.Object, _client.Object, _audit.Object, LogManager.GetLogger("AiMatcherTest"));
+            _matcher = new AiMatcher(_settingsProvider.Object, _client.Object, _audit.Object, LogManager.GetLogger("AiMatcherTest"));
             var artist = new Artist { Name = "Artist", Metadata = new ArtistMetadata { ForeignArtistId = "artist-mbid" } };
             var album = new Album { Id = 10, Title = "Album", Artist = artist };
             var tracks = new List<Track>
@@ -60,7 +60,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 {'fileId':'f0','trackId':'c0t0','status':'match','confidence':0.99,'reason':'Recording ID and duration agree'},
                 {'fileId':'f1','trackId':'c0t1','status':'match','confidence':0.99,'reason':'Title, order and duration agree'}
             ]}");
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns(() => JObject.FromObject(new
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns(() => JObject.FromObject(new
             {
                 choices = new[] { new { finish_reason = "stop", message = new { content = _answer.ToString(Formatting.None) } } }
             }));
@@ -127,7 +127,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 }));
             }
 
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, _) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, _) =>
             {
                 var input = Input(payload);
                 if ((string)input["stage"] == "album_reconciliation")
@@ -174,7 +174,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.LocalTracks.Select(f => f.AiMatch.TrackId), Is.EqualTo(new[] { "c2t0", "c2t1" }));
             Assert.That(_local.LocalTracks.All(f => f.AiMatch.Proposed), Is.True);
             Assert.That(_local.LocalTracks.All(f => f.AiMatch.Accepted), Is.EqualTo(!reviewMode));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(5));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(5));
         }
 
         [TestCase(null, 0.99)]
@@ -186,7 +186,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.LocalTracks.All(f => !f.AiMatch.Accepted && !f.AiMatch.IsError), Is.True);
             Assert.That(_local.AiMatch.Reason, Does.Contain("Album-wide AI reconciliation requires review"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(3));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(3));
         }
 
         [Test]
@@ -233,11 +233,11 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [Test]
         public void reconciliation_context_limit_should_stop_with_actionable_review()
         {
-            ConflictingFileStages(_ => throw new LmStudioContextException());
+            ConflictingFileStages(_ => throw new AiContextException());
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
-            Assert.That(_local.AiMatch.Reason, Does.Contain("increase LM Studio context"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(3));
+            Assert.That(_local.AiMatch.Reason, Does.Contain("increase the model's context"));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(3));
         }
 
         [TestCase("length", false)]
@@ -249,7 +249,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.AiMatch.Reason, Does.Contain("did not complete album-wide reconciliation"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(3));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(3));
         }
 
         [Test]
@@ -265,7 +265,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.AiMatch.Reason, Does.Contain("exceeds the request limit"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(2));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(2));
         }
 
         [Test]
@@ -289,14 +289,14 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.LocalTracks[0].AiMatch.Accepted, Is.True);
             Assert.That(_local.LocalTracks[1].AiMatch.Accepted, Is.False);
             Assert.That(_local.LocalTracks[1].AiMatch.Status, Is.EqualTo("review"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(5));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(5));
         }
 
         [Test]
         public void all_unmatched_files_should_not_request_album_reconciliation()
         {
             _settings.StageFileCount = 1;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, _) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, _) =>
             {
                 var answer = StageAnswer(Input(payload));
                 answer["candidateId"] = null;
@@ -307,7 +307,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.AiMatch.Reason, Does.Contain("No matching release found"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(2));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(2));
         }
 
         [Test]
@@ -325,14 +325,14 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.LocalTracks.All(f => !f.AiMatch.Accepted), Is.True);
             Assert.That(_local.AiMatch.Reason, Does.Contain("could not produce a consistent file mapping"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(5));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(5));
         }
 
         [Test]
         public void unmatched_file_stage_should_not_erase_identified_release()
         {
             _settings.StageFileCount = 1;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, _) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, _) =>
             {
                 var answer = StageAnswer(Input(payload));
                 if ((string)answer["files"][0]["fileId"] == "f1")
@@ -350,7 +350,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.LocalTracks[0].AiMatch.Accepted, Is.True);
             Assert.That(_local.LocalTracks[1].AiMatch.Accepted, Is.False);
             Assert.That(_local.LocalTracks[1].AiMatch.Status, Is.EqualTo("no_match"));
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(2));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(2));
         }
 
         [Test]
@@ -359,7 +359,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             _settings.StageFileCount = 1;
             _settings.Automatic = false;
             var seen = new List<string>();
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 seen.Add((string)input["files"][0]["fileId"]);
@@ -375,7 +375,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         public void duplicate_track_across_file_stages_should_reject_entire_release()
         {
             _settings.StageFileCount = 1;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var answer = StageAnswer(Input(payload));
                 answer["files"][0]["trackId"] = "c0t0";
@@ -390,7 +390,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         public void later_stage_failure_should_never_apply_earlier_success()
         {
             _settings.StageFileCount = 1;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 if ((string)input["files"][0]["fileId"] == "f1")
@@ -408,25 +408,25 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [Test]
         public void output_limit_should_retry_smaller_file_stages()
         {
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 return Response(StageAnswer(input), ((JArray)input["files"]).Count > 1 ? "length" : "stop");
             });
             Identify();
             Assert.That(_local.LocalTracks.All(f => f.AiMatch.Accepted), Is.True);
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Exactly(3));
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Exactly(3));
         }
 
         [Test]
         public void context_limit_should_page_large_track_lists_without_renumbering()
         {
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 if (((JArray)input["candidates"][0]["tracks"]).Count > 1)
                 {
-                    throw new LmStudioContextException();
+                    throw new AiContextException();
                 }
 
                 return Response(StageAnswer(input));
@@ -446,12 +446,12 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 Id = 21, AlbumId = 10, Title = "Other edition", Album = release.Album, Tracks = release.Tracks.Value
             }));
             var compared = false;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 if (((JArray)input["candidates"]).Count > 1 && input["stage"] == null)
                 {
-                    throw new LmStudioContextException();
+                    throw new AiContextException();
                 }
 
                 var answerInput = (JObject)input.DeepClone();
@@ -506,7 +506,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             var candidateService = new Mock<ICandidateService>();
             var trackService = new Mock<ITrackService>();
             var config = new Mock<IConfigService>();
-            var matcher = new Mock<ILmStudioMatcher>();
+            var matcher = new Mock<IAiMatcher>();
             var fingerprints = new Mock<IFingerprintingService>();
             var candidates = noCandidates ? new List<CandidateAlbumRelease>() : _candidates;
             config.SetupGet(c => c.AllowFingerprinting).Returns(AllowFingerprinting.Never);
@@ -544,7 +544,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             })).ToList();
             var evaluated = new HashSet<string>();
             var requests = 0;
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 requests++;
                 Assert.That(payload.ToString(Formatting.None).Length, Is.LessThanOrEqualTo(settings.StageRequestCharacters));
@@ -570,12 +570,12 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             {
                 Id = 21, AlbumId = 10, Title = "Other edition", Album = release.Album, Tracks = release.Tracks.Value
             }));
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns<JObject, LmStudioSettings>((payload, settings) =>
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns<JObject, AiSettings>((payload, settings) =>
             {
                 var input = Input(payload);
                 if (((JArray)input["candidates"]).Count > 1)
                 {
-                    throw new LmStudioContextException();
+                    throw new AiContextException();
                 }
 
                 var answer = StageAnswer(input);
@@ -700,7 +700,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         public void timeout_should_clear_stale_match_and_require_review()
         {
             Identify();
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Throws(new TimeoutException());
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Throws(new TimeoutException());
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.LocalTracks.All(f => f.AiMatch.IsError), Is.True);
@@ -710,7 +710,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [Test]
         public void truncated_output_should_never_be_imported()
         {
-            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>())).Returns(JObject.Parse("{'choices':[{'finish_reason':'length','message':{'content':'{}'}}]}"));
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns(JObject.Parse("{'choices':[{'finish_reason':'length','message':{'content':'{}'}}]}"));
             Identify();
             Assert.That(_local.LocalTracks.All(f => !f.AiMatch.Accepted), Is.True);
         }
@@ -720,7 +720,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         {
             _settings.MaxRequestCharacters = 1000;
             Identify();
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Never());
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Never());
             Assert.That(_local.LocalTracks[0].AiMatch.Reason, Does.Contain("size limit"));
         }
 
@@ -729,7 +729,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         {
             _candidates.Clear();
             Identify();
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Never());
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Never());
             Assert.That(_local.LocalTracks[0].AiMatch.Reason, Does.Contain("No metadata candidates"));
         }
 
@@ -738,7 +738,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         {
             _settings.BaseUrl = "file:///tmp/model";
             Identify();
-            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<LmStudioSettings>()), Times.Never());
+            _client.Verify(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()), Times.Never());
             Assert.That(_local.LocalTracks[0].AiMatch.Accepted, Is.False);
         }
 

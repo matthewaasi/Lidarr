@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO.Abstractions;
 using System.Linq;
@@ -48,7 +48,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
         public string GetMatchingEngine(IConfigService configService)
         {
             var manualEngine = IsManualImport ? configService.ManualMatchingEngine : null;
-            return manualEngine is "Original" or "LmStudio" or "Hybrid" ? manualEngine : configService.MatchingEngine;
+            return manualEngine is "Original" or "Ai" or "Hybrid" ? manualEngine : configService.MatchingEngine;
         }
     }
 

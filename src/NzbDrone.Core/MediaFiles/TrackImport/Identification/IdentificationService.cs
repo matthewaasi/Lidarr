@@ -29,7 +29,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
         private readonly IAugmentingService _augmentingService;
         private readonly ICandidateService _candidateService;
         private readonly IConfigService _configService;
-        private readonly ILmStudioMatcher _lmStudioMatcher;
+        private readonly IAiMatcher _aiMatcher;
         private readonly Logger _logger;
 
         public IdentificationService(ITrackService trackService,
@@ -39,7 +39,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                                      IAugmentingService augmentingService,
                                      ICandidateService candidateService,
                                      IConfigService configService,
-                                     ILmStudioMatcher lmStudioMatcher,
+                                     IAiMatcher aiMatcher,
                                      Logger logger)
         {
             _trackService = trackService;
@@ -49,7 +49,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             _augmentingService = augmentingService;
             _candidateService = candidateService;
             _configService = configService;
-            _lmStudioMatcher = lmStudioMatcher;
+            _aiMatcher = aiMatcher;
             _logger = logger;
         }
 
@@ -228,7 +228,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             {
                 if (matchingEngine != "Original" && !(hybrid && config.UseCachedIdentificationOnly))
                 {
-                    _lmStudioMatcher.Identify(localAlbumRelease, candidateReleases, new List<LocalTrack>());
+                    _aiMatcher.Identify(localAlbumRelease, candidateReleases, new List<LocalTrack>());
                 }
 
                 // can't find any candidates even after fingerprinting
@@ -257,7 +257,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 
             if (matchingEngine != "Original" && !hybrid)
             {
-                _lmStudioMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
+                _aiMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
                 return;
             }
 
@@ -283,8 +283,8 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             {
                 if (!config.UseCachedIdentificationOnly)
                 {
-                    _logger.Info("Native identification did not pass; trying LM Studio for the whole release");
-                    _lmStudioMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
+                    _logger.Info("Native identification did not pass; trying the AI server for the whole release");
+                    _aiMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
                 }
 
                 return;

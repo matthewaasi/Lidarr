@@ -8,20 +8,20 @@ using Newtonsoft.Json.Linq;
 
 namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 {
-    public class LmStudioContextException : Exception
+    public class AiContextException : Exception
     {
-        public LmStudioContextException()
-            : base("LM Studio rejected a request exceeding its available context")
+        public AiContextException()
+            : base("The AI server rejected a request exceeding its available context")
         {
         }
     }
 
-    public interface ILmStudioClient
+    public interface IAiClient
     {
-        JObject Complete(JObject payload, LmStudioSettings settings);
+        JObject Complete(JObject payload, AiSettings settings);
     }
 
-    public class LmStudioClient : ILmStudioClient
+    public class AiClient : IAiClient
     {
         private static readonly SemaphoreSlim InferenceGate = new SemaphoreSlim(1, 1);
         private static readonly HttpClient Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CheckCertificateRevocationList = true })
@@ -30,7 +30,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             MaxResponseContentBufferSize = 2 * 1024 * 1024
         };
 
-        public JObject Complete(JObject payload, LmStudioSettings settings)
+        public JObject Complete(JObject payload, AiSettings settings)
         {
             settings.Validate();
             using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(settings.TimeoutSeconds));
@@ -53,12 +53,12 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                         if (error.Contains("context", StringComparison.OrdinalIgnoreCase) &&
                             (error.Contains("exceed", StringComparison.OrdinalIgnoreCase) || error.Contains("too long", StringComparison.OrdinalIgnoreCase)))
                         {
-                            throw new LmStudioContextException();
+                            throw new AiContextException();
                         }
                     }
 
                     // Do not include server response bodies, which can contain credentials or full prompts.
-                    throw new HttpRequestException($"LM Studio returned HTTP {(int)response.StatusCode}");
+                    throw new HttpRequestException($"The AI server returned HTTP {(int)response.StatusCode}");
                 }
 
                 return JObject.Parse(response.Content.ReadAsStringAsync(cancellation.Token).GetAwaiter().GetResult());

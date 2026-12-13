@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
@@ -463,7 +463,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
             GivenAudioFiles(new[] { @"C:\Test\preview.flac".AsOsAgnostic() });
             _idConfig.UseCachedIdentificationOnly = true;
             _idConfig.IsManualImport = true;
-            Mocker.GetMock<IConfigService>().SetupGet(c => c.MatchingEngine).Returns(useManualOverride ? "LmStudio" : "Original");
+            Mocker.GetMock<IConfigService>().SetupGet(c => c.MatchingEngine).Returns(useManualOverride ? "Ai" : "Original");
             Mocker.GetMock<IConfigService>().SetupGet(c => c.ManualMatchingEngine).Returns(useManualOverride ? "Original" : "Inherit");
             Mocker.GetMock<IIdentificationService>().Setup(s => s.Identify(It.IsAny<List<LocalTrack>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerConfig>())).Returns(new List<LocalAlbumRelease>());
             Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig);

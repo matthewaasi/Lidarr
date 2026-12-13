@@ -1,6 +1,6 @@
 # Lidarr 3.2.1.5196-ai.16 for Unraid
 
-Includes **Library → Audit**, version/duration checks, optional AcoustID evidence, exact-file duplicates, saved review decisions, and library/artist page performance improvements. Existing native/LM Studio identification, Singles Review, and settings are retained. Audit scans do not change music files, tags, assignments, or monitoring.
+Includes **Library → Audit**, version/duration checks, optional AcoustID evidence, exact-file duplicates, saved review decisions, and library/artist page performance improvements. Existing native/OpenAI-compatible AI identification, Singles Review, and settings are retained. Audit scans do not change music files, tags, assignments, or monitoring.
 
 ## Upgrade an existing container
 

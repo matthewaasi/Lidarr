@@ -5,9 +5,9 @@ The container uses LinuxServer's `nightly-3.2.1.5196-ls224` runtime and s6 start
 
 ## Behavior
 
-Lidarr still groups files, reads tags, retrieves candidate metadata, and optionally retrieves fingerprint candidates when no tag candidates exist. `IdentificationService` now sends the populated candidate releases and files to `ILmStudioMatcher` instead of its traditional release-scoring algorithm.
+Lidarr still groups files, reads tags, retrieves candidate metadata, and optionally retrieves fingerprint candidates when no tag candidates exist. `IdentificationService` now sends the populated candidate releases and files to `IAiMatcher` (any OpenAI-compatible chat-completions server) instead of its traditional release-scoring algorithm.
 
-Each album batch includes filenames, album context, tags, durations, track/disc numbers, available MusicBrainz IDs, fingerprint recording IDs, candidate track lists, and existing files. LM Studio chooses one release and maps individual files to opaque candidate tokens. The LLM cannot introduce a release or track outside that supplied list. Traditional title-distance gates do not decide acceptance of these AI mappings.
+Each album batch includes filenames, album context, tags, durations, track/disc numbers, available MusicBrainz IDs, fingerprint recording IDs, candidate track lists, and existing files. The AI model chooses one release and maps individual files to opaque candidate tokens. The LLM cannot introduce a release or track outside that supplied list. Traditional title-distance gates do not decide acceptance of these AI mappings.
 
 The matcher validates complete file coverage, distinct file and track tokens, selected-release membership, finite confidence in 0..1, explanations, completion status, and existing-file eligibility before applying a batch. Invalid JSON, truncation, refusal, timeout, network/configuration errors, absent candidates, oversized requests and ambiguous release identity require manual review. There is no automatic traditional-matcher fallback.
 
@@ -21,19 +21,19 @@ Configuration uses container environment variables. Restart/recreate the contain
 
 | Variable | Default in supplied container | Meaning |
 | --- | --- | --- |
-| `LIDARR_AI_BASE_URL` | `http://10.0.0.88:1234/v1` | LM Studio API base, including `/v1` |
+| `LIDARR_AI_BASE_URL` | unset (set to your server) | OpenAI-compatible API base, including `/v1` |
 | `LIDARR_AI_MODEL` | `qwen/qwen3.8-27b` | Exact model ID from `/v1/models` |
 | `LIDARR_AI_MODE` | `Review` | `Review` or `Automatic` |
 | `LIDARR_AI_MIN_CONFIDENCE` | `0.95` | Model-estimated certainty threshold; not title similarity |
 | `LIDARR_AI_TIMEOUT_SECONDS` | `180` | Total request/queue timeout, 1–1800 seconds |
 | `LIDARR_AI_MAX_REQUEST_CHARACTERS` | `180000` | Whole-request size ceiling, 1000–1000000 |
-| `LIDARR_AI_API_KEY` | unset | Optional LM Studio bearer token |
+| `LIDARR_AI_API_KEY` | unset | Optional bearer token for your API server |
 | `LIDARR_AI_REASONING_EFFORT` | `none` | Request reasoning setting; `none` avoids lengthy internal reasoning on this Qwen setup |
 | `LIDARR_AI_MAX_OUTPUT_TOKENS` | `4096` | Maximum completion length; incomplete responses require review |
 
 Inference calls are serialized within a Lidarr process to avoid simultaneous model requests. Fresh identification uses current metadata and model output. Manual Import previews use saved decisions instead, as described below.
 
-Your Qwen server was observed with an 8192-token loaded context and default `xhigh` reasoning. An initial test with that default timed out at 180 seconds; the same small matching task with `reasoning_effort=none` completed. Increase the loaded context in LM Studio or narrow the candidate batch for larger albums; the character ceiling is not a token/context guarantee.
+The reference setup was tested with a Qwen model on an 8192-token loaded context. An initial test with heavy reasoning timed out at 180 seconds; the same small matching task with `reasoning_effort=none` completed. Increase your server's loaded context or narrow the candidate batch for larger albums; the character ceiling is not a token/context guarantee.
 
 Manual Import's review popover shows the explanation and candidate releases. The `/api/v1/manualimport` response includes an `aiMatch` object. A rotating JSON-lines audit at `/config/logs/ai-matching.jsonl` records the filenames, decision reasons, candidate IDs, and model. One 10 MiB backup is retained. Raw audio is not sent. Credentials and full prompts are not written to that audit.
 
@@ -71,7 +71,7 @@ node --test frontend/test/releaseTypeSearch.test.cjs
 
 **Refresh** on Activity → Queue now sends `RefreshMonitoredDownloads` with `queueOnly=true`: it polls download clients and updates the list without checking imports or queueing an import-processing worker. Normal background handling still processes newly completed downloads independently.
 
-The separate **Retry AI** button beside Refresh sends `RetryAiMatches`. It refreshes the tracked downloads, rearms eligible completed import failures (including Review holds and prior LM Studio failures), and runs the normal matching/import pipeline for completed downloads awaiting import. It covers the queue across filters, not just selected rows. Imported, ignored, failed-download, and currently importing items are not rearmed. Background/scheduled polling does not force retries of held imports. Completed Download Handling must be enabled. In Automatic mode a successful retry can proceed to import under the usual safeguards; Review mode still holds the result for approval. The button's spinner follows the dedicated command through processing; duplicate clicks and duplicate active commands are guarded.
+The separate **Retry AI** button beside Refresh sends `RetryAiMatches`. It refreshes the tracked downloads, rearms eligible completed import failures (including Review holds and prior AI failures), and runs the normal matching/import pipeline for completed downloads awaiting import. It covers the queue across filters, not just selected rows. Imported, ignored, failed-download, and currently importing items are not rearmed. Background/scheduled polling does not force retries of held imports. Completed Download Handling must be enabled. In Automatic mode a successful retry can proceed to import under the usual safeguards; Review mode still holds the result for approval. The button's spinner follows the dedicated command through processing; duplicate clicks and duplicate active commands are guarded.
 
 Opening **Manual Import** for a folder or download only reads the latest saved per-file results. It never falls back to inference if a result is missing. **Map Tracks** remains an explicit fresh identification operation. Existing POST-based mapping edits retain their fresh-identification behavior; opening/browsing the dialog is the operation changed here.
 
@@ -89,7 +89,7 @@ The AI exception in the old completeness specification was too broad. ai.5 resto
 
 If enough files exist but some expected identities are uncertain, the release is held for review rather than calling uncertainty a definitive non-match. Explicit `no_match`, inference/configuration failures, request-size failures, and definite missing-track shortfalls are true errors. They set the queue status to Error (red). Review mode alone, low confidence, and ambiguous identity remain Warning (yellow). Failed import operations are also marked red. Manual Import remains available for both colors; error rows are not automatically selected.
 
-AI results now carry a status and IsError flag through saved previews. Use Retry AI after upgrading to reclassify old held results. Model request/response schema, current model default, and endpoint are unchanged. Changing a compatible model only requires loading it in LM Studio and updating LIDARR_AI_MODEL to the exact server model ID in the Docker configuration.
+AI results now carry a status and IsError flag through saved previews. Use Retry AI after upgrading to reclassify old held results. Model request/response schema, current model default, and endpoint are unchanged. Changing a compatible model only requires making it available on your OpenAI-compatible server and updating LIDARR_AI_MODEL to the exact server model ID in the Docker configuration.
 
 ## Staged AI matching (ai.6)
 
@@ -105,11 +105,11 @@ Stage number, file count, candidate count and request character count are logged
 
 ## Settings and native Unique Singles (ai.7)
 
-Settings > Identification selects Original Lidarr or LM Studio. Default remains LM Studio for existing fork installations. Original restores native weighted metadata matching, candidate comparison, and fingerprint retry behavior without calling LM Studio. Minimum album score defaults to 80%; minimum track score defaults to the stock 60%. Both are configurable from 1-100. These are metadata similarity scores, not calibrated probabilities. Missing-track protection remains active in both modes.
+Settings > Identification selects Original Lidarr or AI (OpenAI-compatible) matching. Default remains AI for existing fork installations. Original restores native weighted metadata matching, candidate comparison, and fingerprint retry behavior without making AI requests. Minimum album score defaults to 80%; minimum track score defaults to the stock 60%. Both are configurable from 1-100. These are metadata similarity scores, not calibrated probabilities. Missing-track protection remains active in both modes.
 
-LM Studio server URL, model identifier, Review/Automatic mode, and minimum confidence can now be saved in Settings. Existing Docker environment values supply initial defaults until those settings are saved; saved values take precedence. API-key, timeout and staging environment options are unchanged. Original-mode Manual Import performs native identification rather than reusing saved AI proposals. LM Studio-mode Manual Import still reads saved proposals; explicit Map Tracks runs fresh identification. Switching engines alone does not rearm held imports or import them. The former Retry AI button is now labeled Retry Matching and explicitly retries eligible held downloads using the selected engine. A retry in Original mode can import according to normal native rules; LM Studio failures still never silently fall back to Original.
+AI server URL, model identifier, Review/Automatic mode, and minimum confidence can now be saved in Settings. Any OpenAI-compatible endpoint (OpenAI, LM Studio, Ollama, vLLM, etc.) works. Existing Docker environment values supply initial defaults until those settings are saved; saved values take precedence. API-key, timeout and staging environment options are unchanged. Original-mode Manual Import performs native identification rather than reusing saved AI proposals. AI-mode Manual Import still reads saved proposals; explicit Map Tracks runs fresh identification. Switching engines alone does not rearm held imports or import them. The former Retry AI button is now labeled Retry Matching and explicitly retries eligible held downloads using the selected engine. A retry in Original mode can import according to normal native rules; AI failures still never silently fall back to Original.
 
-Settings > Unique Singles has an independent enable switch, off by default. Disable the external UniqueSingles plugin's active Connect/Metadata actions before enabling the native feature to avoid two cleanup systems. Native matching follows the three-tier concept of gergc/lidarr-plugin-uniquesingles, reference commit 7aa0ef600322c0a2c975e2d91b86182b4897b3d9 (MIT license retained in LICENSES/UniqueSingles.txt). It does not call LM Studio.
+Settings > Unique Singles has an independent enable switch, off by default. Disable the external UniqueSingles plugin's active Connect/Metadata actions before enabling the native feature to avoid two cleanup systems. Native matching follows the three-tier concept of gergc/lidarr-plugin-uniquesingles, reference commit 7aa0ef600322c0a2c975e2d91b86182b4897b3d9 (MIT license retained in LICENSES/UniqueSingles.txt). It does not call the AI server.
 
 Every track on a single's selected release must be covered by a physically present file on a monitored album/EP of the same artist. Matching recording IDs qualify automatically unless version/duration evidence conflicts. By default, normalized title plus duration within 3000 ms also qualifies, following the plugin's behavior. Turn that option off to require recording-ID matches for automatic cleanup. Title-only matches, conflicting versions/durations, and title+duration matches in ID-only mode enter Singles Review. These are metadata matches, not proof of bit-identical audio.
 

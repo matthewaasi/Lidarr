@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NzbDrone.Common.Http.Proxy;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Qualities;
@@ -16,10 +16,10 @@ namespace NzbDrone.Core.Configuration
         string ManualMatchingEngine { get; set; }
         int OriginalAlbumMatchPercent { get; set; }
         int OriginalTrackMatchPercent { get; set; }
-        string LmStudioBaseUrl { get; set; }
-        string LmStudioModel { get; set; }
-        string LmStudioMode { get; set; }
-        int LmStudioConfidencePercent { get; set; }
+        string AiBaseUrl { get; set; }
+        string AiModel { get; set; }
+        string AiMode { get; set; }
+        int AiConfidencePercent { get; set; }
         bool UniqueSinglesEnabled { get; set; }
         bool UniqueSinglesTitleDuration { get; set; }
         int UniqueSinglesToleranceMs { get; set; }

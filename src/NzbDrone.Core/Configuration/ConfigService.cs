@@ -86,13 +86,22 @@ namespace NzbDrone.Core.Configuration
 
         public string MatchingEngine
         {
-            get => GetValue("MatchingEngine", "LmStudio");
+            get
+            {
+                // Existing installs may have saved the pre-rename engine value.
+                var engine = GetValue("MatchingEngine", "Ai");
+                return engine == "LmStudio" ? "Ai" : engine;
+            }
             set => SetValue("MatchingEngine", value);
         }
 
         public string ManualMatchingEngine
         {
-            get => GetValue("ManualMatchingEngine", "Inherit");
+            get
+            {
+                var engine = GetValue("ManualMatchingEngine", "Inherit");
+                return engine == "LmStudio" ? "Ai" : engine;
+            }
             set => SetValue("ManualMatchingEngine", value);
         }
 
@@ -108,28 +117,30 @@ namespace NzbDrone.Core.Configuration
             set => SetValue("OriginalTrackMatchPercent", value);
         }
 
-        public string LmStudioBaseUrl
+        // Falls back to the pre-rename LmStudio* config keys so existing installations keep
+        // their saved AI settings; new writes always use the vendor-neutral keys.
+        public string AiBaseUrl
         {
-            get => GetValue("LmStudioBaseUrl", string.Empty);
-            set => SetValue("LmStudioBaseUrl", value);
+            get => GetValue("AiBaseUrl", GetValue("LmStudioBaseUrl", string.Empty));
+            set => SetValue("AiBaseUrl", value);
         }
 
-        public string LmStudioModel
+        public string AiModel
         {
-            get => GetValue("LmStudioModel", string.Empty);
-            set => SetValue("LmStudioModel", value);
+            get => GetValue("AiModel", GetValue("LmStudioModel", string.Empty));
+            set => SetValue("AiModel", value);
         }
 
-        public string LmStudioMode
+        public string AiMode
         {
-            get => GetValue("LmStudioMode", string.Empty);
-            set => SetValue("LmStudioMode", value);
+            get => GetValue("AiMode", GetValue("LmStudioMode", string.Empty));
+            set => SetValue("AiMode", value);
         }
 
-        public int LmStudioConfidencePercent
+        public int AiConfidencePercent
         {
-            get => GetValueInt("LmStudioConfidencePercent", 95);
-            set => SetValue("LmStudioConfidencePercent", value);
+            get => IsDefined("AiConfidencePercent") ? GetValueInt("AiConfidencePercent", 95) : GetValueInt("LmStudioConfidencePercent", 95);
+            set => SetValue("AiConfidencePercent", value);
         }
 
         public bool UniqueSinglesEnabled

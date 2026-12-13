@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -12,7 +12,7 @@ using NzbDrone.Core.MediaFiles.TrackImport.Identification;
 namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
 {
     [TestFixture]
-    public class LmStudioClientFixture
+    public class AiClientFixture
     {
         [TestCase(200, false)]
         [TestCase(503, false)]
@@ -24,8 +24,8 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             listener.Start();
             using var cancellation = new CancellationTokenSource(10000);
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var settings = new LmStudioSettings { BaseUrl = $"http://127.0.0.1:{port}/v1/", Model = "local-model", ApiKey = "test-token", TimeoutSeconds = 5 };
-            var payload = LmStudioMatcher.BuildRequest(JObject.Parse("{'files':[],'candidates':[]}"), settings);
+            var settings = new AiSettings { BaseUrl = $"http://127.0.0.1:{port}/v1/", Model = "local-model", ApiKey = "test-token", TimeoutSeconds = 5 };
+            var payload = AiMatcher.BuildRequest(JObject.Parse("{'files':[],'candidates':[]}"), settings);
             var expectedBody = payload.ToString(Newtonsoft.Json.Formatting.None);
             var server = Task.Run(async () =>
             {
@@ -54,16 +54,16 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
 
             if (status == 200)
             {
-                var result = new LmStudioClient().Complete(payload, settings);
+                var result = new AiClient().Complete(payload, settings);
                 Assert.That(result["choices"], Is.TypeOf<JArray>());
             }
             else if (contextError)
             {
-                Assert.Throws<LmStudioContextException>(() => new LmStudioClient().Complete(payload, settings));
+                Assert.Throws<AiContextException>(() => new AiClient().Complete(payload, settings));
             }
             else
             {
-                Assert.Throws<HttpRequestException>(() => new LmStudioClient().Complete(payload, settings));
+                Assert.Throws<HttpRequestException>(() => new AiClient().Complete(payload, settings));
             }
 
             var request = await server;
