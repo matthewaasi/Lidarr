@@ -13,12 +13,12 @@ COPY global.json .editorconfig ./
 COPY src/ src/
 COPY Logo/ Logo/
 RUN dotnet publish src/NzbDrone.Console/Lidarr.Console.csproj -c Release -f net10.0 -r linux-musl-x64 --self-contained true \
-    -p:RuntimeIdentifiers=linux-musl-x64 -p:SolutionDir=/src/src/ -p:AssemblyVersion=4.0.0.5247 -p:AssemblyConfiguration=nightly-ai -o /out \
+    -p:RuntimeIdentifiers=linux-musl-x64 -p:SolutionDir=/src/src/ -p:AssemblyVersion=4.0.0.5292 -p:AssemblyConfiguration=nightly-ai -o /out \
     && dotnet publish src/NzbDrone.Mono/Lidarr.Mono.csproj -c Release -f net10.0 -r linux-musl-x64 --self-contained true \
-    -p:RuntimeIdentifiers=linux-musl-x64 -p:SolutionDir=/src/src/ -p:AssemblyVersion=4.0.0.5247 -p:AssemblyConfiguration=nightly-ai -o /out
+    -p:RuntimeIdentifiers=linux-musl-x64 -p:SolutionDir=/src/src/ -p:AssemblyVersion=4.0.0.5292 -p:AssemblyConfiguration=nightly-ai -o /out
 
-FROM ghcr.io/linuxserver/lidarr:nightly-4.0.0.5247-ls230
-ARG FORK_VERSION=4.0.0.5247-ai.35
+FROM ghcr.io/linuxserver/lidarr:nightly-4.0.0.5294-ls234
+ARG FORK_VERSION=4.0.0.5292-ai.36
 ARG VCS_REF=unknown
 RUN rm -rf /app/lidarr/bin && mkdir -p /app/lidarr/bin
 COPY --from=backend /out/ /app/lidarr/bin/

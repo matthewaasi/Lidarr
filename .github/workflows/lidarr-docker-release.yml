@@ -2,7 +2,7 @@ name: Lidarr Docker release
 
 on:
   push:
-    branches: ['release/4.0-ai.35']
+    branches: ['release/4.0-ai.36']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: 4.0.0.5247-ai.35
+      VERSION: 4.0.0.5292-ai.36
     steps:
       - uses: actions/checkout@v4
       - name: Build and smoke-test the Linux amd64 image
@@ -38,9 +38,9 @@ jobs:
           done
           docker logs lidarr-smoke
           exit 1
-      - name: Test an SQLite upgrade from ai.34
+      - name: Test an SQLite upgrade from ai.35
         run: |
-          old_version=4.0.0.5247-ai.34
+          old_version=4.0.0.5247-ai.35
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$old_version/lidarr-ai-$old_version-amd64.tar.gz" | docker load
           docker volume create lidarr-upgrade
           trap 'docker rm -f lidarr-upgrade-test >/dev/null 2>&1 || true; docker volume rm lidarr-upgrade >/dev/null' EXIT
@@ -62,7 +62,7 @@ jobs:
           docker rm lidarr-upgrade-test
           start_lidarr "$VERSION" || exit 1
           curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/system/status \
-            | python3 -c 'import json, sys; assert json.load(sys.stdin)["version"] == "4.0.0.5247"'
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["version"] == "4.0.0.5292"'
           curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/artistfilemaintenance \
             | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
       - name: Test search, audit, AI import, and retagging
@@ -82,7 +82,7 @@ jobs:
           else
             gh release create "v$VERSION" "$archive" \
               --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
-              --notes-file docs/releases/ai.35.md
+              --notes-file docs/releases/ai.36.md
           fi
       - name: Publish image to GHCR
         env:

@@ -1,6 +1,6 @@
 # Lidarr AI Fork
 
-**Current version: 4.0.0.5247-ai.35** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5247](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5247).
+**Current version: 4.0.0.5292-ai.36** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5292](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5292).
 
 Album-wide AI reconciliation resolves conflicting file-stage release choices before remapping tracks. Unmatched extra files no longer erase an otherwise identified release. Prior search-performance improvements remain included. This fork adds optional AI identification and the features listed below while retaining upstream licensing.
 
@@ -34,9 +34,9 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 ## Download and install
 
-Load the ai.35 Docker archive with `docker load -i lidarr-ai-4.0.0.5247-ai.35-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5247-ai.35`. Preserve your existing appdata, media paths and database settings. See the [ai.35 release notes](docs/releases/ai.35.md).
+Load the ai.36 Docker archive with `docker load -i lidarr-ai-4.0.0.5292-ai.36-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5292-ai.36`. Preserve your existing appdata, media paths and database settings. See the [ai.36 release notes](docs/releases/ai.36.md).
 
-- Linux amd64 image, based on upstream Lidarr v4.0.0.5247 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5247 for plugin compatibility.
+- Linux amd64 image, based on upstream Lidarr v4.0.0.5292 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5292 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.
 - This version includes migration 82 for Singles Review. Unique Singles starts off; disable the external plugin’s cleanup actions before enabling the native feature.
 - Migration 83 adds Library Audit findings. Audit scans do not change music or monitoring. File removal requires explicit selection, a preview and confirmation.
