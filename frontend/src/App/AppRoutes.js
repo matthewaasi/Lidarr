@@ -27,6 +27,7 @@ import QualityConnector from 'Settings/Quality/QualityConnector';
 import Settings from 'Settings/Settings';
 import TagSettings from 'Settings/Tags/TagSettings';
 import UISettingsConnector from 'Settings/UI/UISettingsConnector';
+import Statistics from 'Statistics/Statistics';
 import BackupsConnector from 'System/Backup/BackupsConnector';
 import LogsTableConnector from 'System/Events/LogsTableConnector';
 import Logs from 'System/Logs/Logs';
@@ -110,6 +111,11 @@ function AppRoutes(props) {
       />
 
       <Route
+        path="/statistics"
+        component={Statistics}
+      />
+
+      <Route
         path="/artist/:foreignArtistId"
         component={ArtistDetailsPageConnector}
       />
@@ -146,7 +152,6 @@ function AppRoutes(props) {
       <Route path="/library/audit" component={LibraryAudit} />
       <Route path="/settings/identification" render={() => <FeatureSettings feature="identification" />} />
       <Route path="/settings/uniquesingles" render={() => <FeatureSettings feature="uniquesingles" />} />
-
       <Route
         path="/activity/blocklist"
         component={BlocklistConnector}
