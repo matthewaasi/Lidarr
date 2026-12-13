@@ -1,6 +1,6 @@
 # Lidarr AI Fork
 
-**Current version: 4.0.0.5292-ai.36** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5292](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5292).
+**Current version: 4.0.0.5292-ai.37** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5292](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5292).
 
 Album-wide AI reconciliation resolves conflicting file-stage release choices before remapping tracks. Unmatched extra files no longer erase an otherwise identified release. Prior search-performance improvements remain included. This fork adds optional AI identification and the features listed below while retaining upstream licensing.
 
@@ -22,6 +22,7 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 - AI album/track identification through any OpenAI-compatible server, with Review and Automatic modes, strict result validation and configurable request settings.
 - Native release-type search buttons on artist pages.
+- Artist-page album status turns purple while a release for that album is downloading or importing, alongside the existing satisfied, unmonitored and unsatisfied colors.
 - Persistent saved AI decisions for Manual Import previews, with explicit fresh mapping.
 - Retry Matching is separate from Refresh; unavailable-provider warning spam is suppressed without deleting configuration.
 - Complete-release protection and red errors versus yellow review warnings.
@@ -34,7 +35,7 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 ## Download and install
 
-Load the ai.36 Docker archive with `docker load -i lidarr-ai-4.0.0.5292-ai.36-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5292-ai.36`. Preserve your existing appdata, media paths and database settings. See the [ai.36 release notes](docs/releases/ai.36.md).
+Load the ai.37 Docker archive with `docker load -i lidarr-ai-4.0.0.5292-ai.37-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5292-ai.37`. Preserve your existing appdata, media paths and database settings. See the [ai.37 release notes](docs/releases/ai.37.md).
 
 - Linux amd64 image, based on upstream Lidarr v4.0.0.5292 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5292 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.

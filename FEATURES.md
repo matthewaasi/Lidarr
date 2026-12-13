@@ -1,4 +1,4 @@
-# Features — 4.0.0.5292-ai.36
+# Features — 4.0.0.5292-ai.37
 
 - Album-wide AI reconciliation resolves conflicting file-stage choices before fresh mapping against one release. Unmatched files retain independent no-match decisions.
 
@@ -9,6 +9,7 @@
 
 - AI album/track identification through any OpenAI-compatible server, with Review and Automatic modes, strict result validation and configurable request settings.
 - Native release-type search buttons on artist pages.
+- Artist-page album status turns purple while a release for that album is downloading or importing, alongside the existing satisfied, unmonitored and unsatisfied colors.
 - Persistent saved AI decisions for Manual Import previews, with explicit fresh mapping.
 - Retry Matching is separate from Refresh; unavailable-provider warning spam is suppressed without deleting configuration.
 - Complete-release protection and red errors versus yellow review warnings.
