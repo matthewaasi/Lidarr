@@ -1,8 +1,8 @@
-# Features — 4.0.0.5292-ai.38
+# Features — 4.0.0.5292-ai.39
 
 - Album-wide AI reconciliation resolves conflicting file-stage choices before fresh mapping against one release. Unmatched files retain independent no-match decisions.
 
-- Automatic downloads import into the album they were grabbed for, so a single-track grab lands on its single release instead of being re-matched from file tags to a larger album that happens to contain the track.
+- Downloads import into the album they were grabbed for, in both automatic and manual import, so a single-track grab lands on its single release instead of being re-matched from file tags to a larger album that happens to contain the track.
 
 - Batched debug/trace file logging, indexed catalog matching, reused search-criteria regexes and periodic timing summaries, including stopped searches.
 
