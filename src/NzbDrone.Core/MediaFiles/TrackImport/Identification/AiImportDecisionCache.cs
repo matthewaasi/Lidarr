@@ -37,8 +37,14 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 
         private Dictionary<string, CachedAiImportDecision> Load()
         {
-            if (!File.Exists(CachePath) || new FileInfo(CachePath).Length > 20 * 1024 * 1024)
+            if (!File.Exists(CachePath))
             {
+                return new Dictionary<string, CachedAiImportDecision>(StringComparer.Ordinal);
+            }
+
+            if (new FileInfo(CachePath).Length > 20 * 1024 * 1024)
+            {
+                _logger.Warn("AI import decision cache exceeds 20 MB; fresh results will replace it");
                 return new Dictionary<string, CachedAiImportDecision>(StringComparer.Ordinal);
             }
 

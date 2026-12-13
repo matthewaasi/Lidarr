@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -85,7 +85,13 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             {
                 // No traditional matcher fallback, including on invalid configuration, timeout or invalid JSON.
                 _logger.Warn("AI identification requires manual review ({0})", ex.GetType().Name);
-                var detail = ex is ArgumentException || ex is InvalidDataException || ex is HttpRequestException ? ex.Message : ex.GetType().Name;
+                var detail = ex switch
+                {
+                    OperationCanceledException => "The AI server did not respond within the configured timeout (LIDARR_AI_TIMEOUT_SECONDS)",
+                    JsonReaderException => "The AI server returned a response that is not valid JSON",
+                    ArgumentException or InvalidDataException or HttpRequestException => ex.Message,
+                    _ => ex.GetType().Name
+                };
                 Review(localRelease, "AI matching failed: " + detail, null, candidateDescriptions, true);
             }
             finally

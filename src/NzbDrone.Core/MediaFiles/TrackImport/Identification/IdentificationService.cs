@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
 using NLog;
 using NzbDrone.Common;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
-using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles.TrackImport.Aggregation;
 using NzbDrone.Core.Music;
@@ -51,40 +49,6 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             _configService = configService;
             _aiMatcher = aiMatcher;
             _logger = logger;
-        }
-
-        private void LogTestCaseOutput(List<LocalTrack> localTracks, Artist artist, Album album, AlbumRelease release, bool newDownload, bool singleRelease)
-        {
-            var trackData = localTracks.Select(x => new BasicLocalTrack
-            {
-                Path = x.Path,
-                FileTrackInfo = x.FileTrackInfo
-            });
-            var options = new IdTestCase
-            {
-                ExpectedMusicBrainzReleaseIds = new List<string> { "expected-id-1", "expected-id-2", "..." },
-                LibraryArtists = new List<ArtistTestCase>
-                {
-                    new ArtistTestCase
-                    {
-                        Artist = artist?.Metadata.Value.ForeignArtistId ?? "expected-artist-id (dev: don't forget to add metadata profile)",
-                        MetadataProfile = artist?.MetadataProfile.Value
-                    }
-                },
-                Artist = artist?.Metadata.Value.ForeignArtistId,
-                Album = album?.ForeignAlbumId,
-                Release = release?.ForeignReleaseId,
-                NewDownload = newDownload,
-                SingleRelease = singleRelease,
-                Tracks = trackData.ToList()
-            };
-
-            var serializerSettings = Json.GetSerializerSettings();
-            serializerSettings.Formatting = Formatting.None;
-
-            var output = JsonConvert.SerializeObject(options, serializerSettings);
-
-            _logger.Debug($"*** IdentificationService TestCaseGenerator ***\n{output}");
         }
 
         public List<LocalAlbumRelease> GetLocalAlbumReleases(List<LocalTrack> localTracks, bool singleRelease)

@@ -194,7 +194,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                     if (subdirRegex.IsMatch(folder))
                     {
                         // current folder continues match, so append output
-                        output.AddRange(tracks.Where(x => x.Path.StartsWith(folder)));
+                        output.AddRange(tracks.Where(x => x.Path.StartsWith(folder + Path.DirectorySeparatorChar)));
                         continue;
                     }
                 }

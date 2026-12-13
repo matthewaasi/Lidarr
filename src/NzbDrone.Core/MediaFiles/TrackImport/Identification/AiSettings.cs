@@ -76,13 +76,13 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 Model = !string.IsNullOrWhiteSpace(_config.AiModel) ? _config.AiModel : Environment.GetEnvironmentVariable("LIDARR_AI_MODEL"),
                 ApiKey = Environment.GetEnvironmentVariable("LIDARR_AI_API_KEY"),
                 ReasoningEffort = Environment.GetEnvironmentVariable("LIDARR_AI_REASONING_EFFORT") ?? "none",
-                MaxOutputTokens = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_MAX_OUTPUT_TOKENS") ?? "4096", CultureInfo.InvariantCulture),
+                MaxOutputTokens = ParseInt("LIDARR_AI_MAX_OUTPUT_TOKENS", 4096),
                 Automatic = mode.Equals("Automatic", StringComparison.OrdinalIgnoreCase),
-                TimeoutSeconds = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_TIMEOUT_SECONDS") ?? "180", CultureInfo.InvariantCulture),
-                MinimumConfidence = double.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_MIN_CONFIDENCE") ?? "0.95", CultureInfo.InvariantCulture),
-                MaxRequestCharacters = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_MAX_REQUEST_CHARACTERS") ?? "180000", CultureInfo.InvariantCulture),
-                StageRequestCharacters = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_STAGE_CHARACTERS") ?? "18000", CultureInfo.InvariantCulture),
-                StageFileCount = int.Parse(Environment.GetEnvironmentVariable("LIDARR_AI_STAGE_FILES") ?? "8", CultureInfo.InvariantCulture)
+                TimeoutSeconds = ParseInt("LIDARR_AI_TIMEOUT_SECONDS", 180),
+                MinimumConfidence = ParseDouble("LIDARR_AI_MIN_CONFIDENCE", 0.95),
+                MaxRequestCharacters = ParseInt("LIDARR_AI_MAX_REQUEST_CHARACTERS", 180000),
+                StageRequestCharacters = ParseInt("LIDARR_AI_STAGE_CHARACTERS", 18000),
+                StageFileCount = ParseInt("LIDARR_AI_STAGE_FILES", 8)
             };
             if (_config.IsDefined("AiConfidencePercent") || _config.IsDefined("LmStudioConfidencePercent"))
             {
@@ -91,6 +91,32 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 
             settings.Validate();
             return settings;
+        }
+
+        private static int ParseInt(string variable, int fallback)
+        {
+            var raw = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return fallback;
+            }
+
+            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                ? result
+                : throw new ArgumentException($"Invalid {variable} value '{raw}'; expected a whole number");
+        }
+
+        private static double ParseDouble(string variable, double fallback)
+        {
+            var raw = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return fallback;
+            }
+
+            return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+                ? result
+                : throw new ArgumentException($"Invalid {variable} value '{raw}'; expected a decimal number");
         }
     }
 }

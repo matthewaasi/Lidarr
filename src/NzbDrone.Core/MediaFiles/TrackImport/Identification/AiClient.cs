@@ -47,18 +47,21 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 using var response = Client.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellation.Token).GetAwaiter().GetResult();
                 if (!response.IsSuccessStatusCode)
                 {
-                    if ((int)response.StatusCode == 400)
+                    var status = (int)response.StatusCode;
+                    if (status == 400 || status == 413)
                     {
                         var error = response.Content.ReadAsStringAsync(cancellation.Token).GetAwaiter().GetResult();
-                        if (error.Contains("context", StringComparison.OrdinalIgnoreCase) &&
-                            (error.Contains("exceed", StringComparison.OrdinalIgnoreCase) || error.Contains("too long", StringComparison.OrdinalIgnoreCase)))
+                        if (error.Contains("context", StringComparison.OrdinalIgnoreCase) ||
+                            error.Contains("too long", StringComparison.OrdinalIgnoreCase) ||
+                            error.Contains("token limit", StringComparison.OrdinalIgnoreCase) ||
+                            error.Contains("reduce the length", StringComparison.OrdinalIgnoreCase))
                         {
                             throw new AiContextException();
                         }
                     }
 
                     // Do not include server response bodies, which can contain credentials or full prompts.
-                    throw new HttpRequestException($"The AI server returned HTTP {(int)response.StatusCode}");
+                    throw new HttpRequestException($"The AI server returned HTTP {status}");
                 }
 
                 return JObject.Parse(response.Content.ReadAsStringAsync(cancellation.Token).GetAwaiter().GetResult());
