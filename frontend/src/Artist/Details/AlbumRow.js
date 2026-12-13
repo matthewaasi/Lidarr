@@ -15,7 +15,11 @@ import formatBytes from 'Utilities/Number/formatBytes';
 import translate from 'Utilities/String/translate';
 import styles from './AlbumRow.css';
 
-function getTrackCountKind(monitored, releaseDate, trackFileCount, trackCount) {
+function getTrackCountKind(monitored, releaseDate, trackFileCount, trackCount, isDownloading) {
+  if (isDownloading) {
+    return kinds.PURPLE;
+  }
+
   if (trackFileCount === trackCount && trackCount > 0) {
     return kinds.SUCCESS;
   }
@@ -87,7 +91,8 @@ class AlbumRow extends Component {
       isSaving,
       artistMonitored,
       foreignAlbumId,
-      columns
+      columns,
+      isDownloading
     } = this.props;
 
     const {
@@ -220,7 +225,7 @@ class AlbumRow extends Component {
                 >
                   <Label
                     title={translate('TotalTrackCountTracksTotalTrackFileCountTracksWithFilesInterp', [totalTrackCount, trackFileCount])}
-                    kind={getTrackCountKind(monitored, releaseDate, trackFileCount, trackCount)}
+                    kind={getTrackCountKind(monitored, releaseDate, trackFileCount, trackCount, isDownloading)}
                     size={sizes.MEDIUM}
                   >
                     {
@@ -266,11 +271,13 @@ AlbumRow.propTypes = {
   artistMonitored: PropTypes.bool.isRequired,
   statistics: PropTypes.object.isRequired,
   mediaInfo: PropTypes.object,
+  isDownloading: PropTypes.bool,
   columns: PropTypes.arrayOf(PropTypes.object).isRequired,
   onMonitorAlbumPress: PropTypes.func.isRequired
 };
 
 AlbumRow.defaultProps = {
+  isDownloading: false,
   statistics: {
     trackCount: 0,
     trackFileCount: 0,

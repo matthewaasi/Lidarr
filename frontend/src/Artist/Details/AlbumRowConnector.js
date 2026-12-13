@@ -5,15 +5,31 @@ import createArtistSelector from 'Store/Selectors/createArtistSelector';
 import createTrackFileSelector from 'Store/Selectors/createTrackFileSelector';
 import AlbumRow from './AlbumRow';
 
+const activeQueueStates = [
+  'downloading',
+  'importBlocked',
+  'importPending',
+  'importing'
+];
+
 function createMapStateToProps() {
   return createSelector(
     createArtistSelector(),
     createTrackFileSelector(),
-    (artist = {}, trackFile) => {
+    (state) => state.queue.details.items,
+    (state, ownProps) => ownProps.id,
+    (artist = {}, trackFile, queueItems = [], albumId) => {
+      const isDownloading = queueItems.some(
+        (item) =>
+          item.albumId === albumId &&
+          (!item.trackedDownloadState || activeQueueStates.includes(item.trackedDownloadState))
+      );
+
       return {
         foreignArtistId: artist.foreignArtistId,
         artistMonitored: artist.monitored,
-        trackFilePath: trackFile ? trackFile.path : null
+        trackFilePath: trackFile ? trackFile.path : null,
+        isDownloading
       };
     }
   );

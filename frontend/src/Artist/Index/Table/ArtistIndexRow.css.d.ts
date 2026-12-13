@@ -20,9 +20,9 @@ interface CssExports {
   'path': string;
   'qualityProfileId': string;
   'ratings': string;
-  'sizeOnDisk': string;
   'renameStatus': string;
   'retagStatus': string;
+  'sizeOnDisk': string;
   'sortName': string;
   'status': string;
   'tags': string;
