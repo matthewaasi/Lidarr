@@ -123,7 +123,11 @@ namespace NzbDrone.Core.Download
             trackedDownload.State = TrackedDownloadState.Importing;
 
             var outputPath = trackedDownload.ImportItem.OutputPath.FullPath;
-            var importResults = _downloadedTracksImportService.ProcessPath(outputPath, ImportMode.Auto, trackedDownload.RemoteAlbum.Artist, trackedDownload.ImportItem);
+
+            // Import into the album the download was grabbed for, when the grab maps to a single album,
+            // instead of re-deriving a candidate from the file's own tags.
+            var grabbedAlbum = trackedDownload.RemoteAlbum.Albums.Count == 1 ? trackedDownload.RemoteAlbum.Albums[0] : null;
+            var importResults = _downloadedTracksImportService.ProcessPath(outputPath, ImportMode.Auto, trackedDownload.RemoteAlbum.Artist, trackedDownload.ImportItem, grabbedAlbum);
 
             trackedDownload.AiSummary = NzbDrone.Core.MediaFiles.TrackImport.Identification.AiQueueSummary.Get(
                 importResults.Select(r => r.ImportDecision.Item?.AiMatch));

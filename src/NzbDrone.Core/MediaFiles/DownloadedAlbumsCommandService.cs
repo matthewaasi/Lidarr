@@ -53,7 +53,8 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     _logger.Debug("External directory scan request for known download {0}. [{1}]", message.DownloadClientId, message.Path);
 
-                    var importResults = _downloadedTracksImportService.ProcessPath(message.Path, message.ImportMode, trackedDownload.RemoteAlbum.Artist, trackedDownload.DownloadItem);
+                    var grabbedAlbum = trackedDownload.RemoteAlbum.Albums.Count == 1 ? trackedDownload.RemoteAlbum.Albums[0] : null;
+                    var importResults = _downloadedTracksImportService.ProcessPath(message.Path, message.ImportMode, trackedDownload.RemoteAlbum.Artist, trackedDownload.DownloadItem, grabbedAlbum);
 
                     _completedDownloadService.VerifyImport(trackedDownload, importResults);
 

@@ -21,7 +21,7 @@ namespace NzbDrone.Core.MediaFiles
     public interface IDownloadedTracksImportService
     {
         List<ImportResult> ProcessRootFolder(IDirectoryInfo directoryInfo);
-        List<ImportResult> ProcessPath(string path, ImportMode importMode = ImportMode.Auto, Artist artist = null, DownloadClientItem downloadClientItem = null);
+        List<ImportResult> ProcessPath(string path, ImportMode importMode = ImportMode.Auto, Artist artist = null, DownloadClientItem downloadClientItem = null, Album album = null);
         bool ShouldDeleteFolder(IDirectoryInfo directoryInfo, Artist artist);
     }
 
@@ -77,7 +77,7 @@ namespace NzbDrone.Core.MediaFiles
             return results;
         }
 
-        public List<ImportResult> ProcessPath(string path, ImportMode importMode = ImportMode.Auto, Artist artist = null, DownloadClientItem downloadClientItem = null)
+        public List<ImportResult> ProcessPath(string path, ImportMode importMode = ImportMode.Auto, Artist artist = null, DownloadClientItem downloadClientItem = null, Album album = null)
         {
             _logger.Debug("Processing path: {0}", path);
 
@@ -90,7 +90,7 @@ namespace NzbDrone.Core.MediaFiles
                     return ProcessFolder(directoryInfo, importMode, downloadClientItem);
                 }
 
-                return ProcessFolder(directoryInfo, importMode, artist, downloadClientItem);
+                return ProcessFolder(directoryInfo, importMode, artist, downloadClientItem, album);
             }
 
             if (_diskProvider.FileExists(path))
@@ -102,7 +102,7 @@ namespace NzbDrone.Core.MediaFiles
                     return ProcessFile(fileInfo, importMode, downloadClientItem);
                 }
 
-                return ProcessFile(fileInfo, importMode, artist, downloadClientItem);
+                return ProcessFile(fileInfo, importMode, artist, downloadClientItem, album);
             }
 
             LogInaccessiblePathError(path);
@@ -172,7 +172,7 @@ namespace NzbDrone.Core.MediaFiles
             return ProcessFolder(directoryInfo, importMode, artist, downloadClientItem);
         }
 
-        private List<ImportResult> ProcessFolder(IDirectoryInfo directoryInfo, ImportMode importMode, Artist artist, DownloadClientItem downloadClientItem)
+        private List<ImportResult> ProcessFolder(IDirectoryInfo directoryInfo, ImportMode importMode, Artist artist, DownloadClientItem downloadClientItem, Album album = null)
         {
             if (_artistService.ArtistPathExists(directoryInfo.FullName))
             {
@@ -203,7 +203,8 @@ namespace NzbDrone.Core.MediaFiles
 
             var idOverrides = new IdentificationOverrides
             {
-                Artist = artist
+                Artist = artist,
+                Album = album
             };
             var idInfo = new ImportDecisionMakerInfo
             {
@@ -267,7 +268,7 @@ namespace NzbDrone.Core.MediaFiles
             return ProcessFile(fileInfo, importMode, artist, downloadClientItem);
         }
 
-        private List<ImportResult> ProcessFile(IFileInfo fileInfo, ImportMode importMode, Artist artist, DownloadClientItem downloadClientItem)
+        private List<ImportResult> ProcessFile(IFileInfo fileInfo, ImportMode importMode, Artist artist, DownloadClientItem downloadClientItem, Album album = null)
         {
             if (Path.GetFileNameWithoutExtension(fileInfo.Name).StartsWith("._"))
             {
@@ -306,7 +307,8 @@ namespace NzbDrone.Core.MediaFiles
 
             var idOverrides = new IdentificationOverrides
             {
-                Artist = artist
+                Artist = artist,
+                Album = album
             };
             var idInfo = new ImportDecisionMakerInfo
             {
