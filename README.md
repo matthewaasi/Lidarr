@@ -1,6 +1,6 @@
 # Lidarr AI Fork
 
-**Current version: 4.0.0.5292-ai.40** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5292](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5292).
+**Current version: 4.0.0.5292-ai.41** · Linux amd64 · Based on upstream [Lidarr v4.0.0.5292](https://github.com/Lidarr/Lidarr/tree/v4.0.0.5292).
 
 Album-wide AI reconciliation resolves conflicting file-stage release choices before remapping tracks. Unmatched extra files no longer erase an otherwise identified release. Prior search-performance improvements remain included. This fork adds optional AI identification and the features listed below while retaining upstream licensing.
 
@@ -35,7 +35,7 @@ Album-wide AI reconciliation resolves conflicting file-stage release choices bef
 
 ## Download and install
 
-Load the ai.40 Docker archive with `docker load -i lidarr-ai-4.0.0.5292-ai.40-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5292-ai.40`. Preserve your existing appdata, media paths and database settings. See the [ai.40 release notes](docs/releases/ai.40.md).
+Load the ai.41 Docker archive with `docker load -i lidarr-ai-4.0.0.5292-ai.41-amd64.tar.gz` and use image tag `lidarr-ai:4.0.0.5292-ai.41`. Preserve your existing appdata, media paths and database settings. See the [ai.41 release notes](docs/releases/ai.41.md).
 
 - Linux amd64 image, based on upstream Lidarr v4.0.0.5292 and the pinned LinuxServer nightly runtime. Assembly version remains 4.0.0.5292 for plugin compatibility.
 - Preserve /config, media mappings, ports, network and database configuration when replacing the container.
