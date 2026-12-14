@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.39
+# Features — 4.0.0.5292-ai.40
+
+- Running retag, rescan, artist refresh, unique-singles scan, import list sync and RSS sync tasks can be cancelled from the UI or API, stopping cleanly between files, folders, artists or list items so nothing is left half-done.
 
 - Album-wide AI reconciliation resolves conflicting file-stage choices before fresh mapping against one release. Unmatched files retain independent no-match decisions.
 
