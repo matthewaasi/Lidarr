@@ -134,7 +134,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             var parsed = Parser.Parser.ParseAlbumTitle(title);
             var remoteAlbum = parsed == null ? null : _parsingService.Map(parsed);
 
-            if (history == null || remoteAlbum?.Artist != null && remoteAlbum.Albums.Any())
+            if (history == null || (remoteAlbum?.Artist != null && remoteAlbum.Albums.Any()))
             {
                 return remoteAlbum;
             }
