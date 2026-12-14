@@ -9,6 +9,7 @@ namespace NzbDrone.Core.Music.Singles
         public override bool RequiresDiskAccess => true;
         public override bool IsLongRunning => true;
         public override bool IsTypeExclusive => true;
+        public override bool SupportsCancellation => true;
         public override string CompletionMessage => "Unique Singles scan finished";
     }
 }

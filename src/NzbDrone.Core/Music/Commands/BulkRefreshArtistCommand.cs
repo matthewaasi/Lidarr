@@ -19,6 +19,7 @@ namespace NzbDrone.Core.Music.Commands
         public bool AreNewArtists { get; set; }
 
         public override bool SendUpdatesToClient => true;
+        public override bool SupportsCancellation => true;
 
         public override bool UpdateScheduledTask => false;
     }

@@ -1,4 +1,4 @@
-﻿using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Messaging.Commands;
 
 namespace NzbDrone.Core.Indexers
 {
@@ -6,5 +6,6 @@ namespace NzbDrone.Core.Indexers
     {
         public override bool SendUpdatesToClient => true;
         public override bool IsLongRunning => true;
+        public override bool SupportsCancellation => true;
     }
 }

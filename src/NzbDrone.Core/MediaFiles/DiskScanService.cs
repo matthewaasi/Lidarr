@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Abstractions;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using NLog;
 using NzbDrone.Common;
 using NzbDrone.Common.Disk;
@@ -23,7 +24,7 @@ namespace NzbDrone.Core.MediaFiles
 {
     public interface IDiskScanService
     {
-        void Scan(List<string> folders = null, FilterFilesType filter = FilterFilesType.Known, bool addNewArtists = false, List<int> artistIds = null);
+        void Scan(List<string> folders = null, FilterFilesType filter = FilterFilesType.Known, bool addNewArtists = false, List<int> artistIds = null, CancellationToken cancellationToken = default);
         IFileInfo[] GetAudioFiles(string path, bool allDirectories = true);
         string[] GetNonAudioFiles(string path, bool allDirectories = true);
         List<IFileInfo> FilterFiles(string basePath, IEnumerable<IFileInfo> files);
@@ -71,7 +72,7 @@ namespace NzbDrone.Core.MediaFiles
             _logger = logger;
         }
 
-        public void Scan(List<string> folders = null, FilterFilesType filter = FilterFilesType.Known, bool addNewArtists = false, List<int> artistIds = null)
+        public void Scan(List<string> folders = null, FilterFilesType filter = FilterFilesType.Known, bool addNewArtists = false, List<int> artistIds = null, CancellationToken cancellationToken = default)
         {
             if (folders == null)
             {
@@ -89,6 +90,9 @@ namespace NzbDrone.Core.MediaFiles
 
             foreach (var folder in folders)
             {
+                // Stop between folders so a scan is never abandoned mid-folder
+                cancellationToken.ThrowIfCancellationRequested();
+
                 // We could be scanning a root folder or a subset of a root folder.  If it's a subset,
                 // check if the root folder exists before cleaning.
                 var rootFolder = _rootFolderService.GetBestRootFolder(folder);
@@ -313,7 +317,7 @@ namespace NzbDrone.Core.MediaFiles
                 return;
             }
 
-            Scan(message.Folders, message.Filter, message.AddNewArtists, message.ArtistIds);
+            Scan(message.Folders, message.Filter, message.AddNewArtists, message.ArtistIds, message.CancellationToken);
         }
 
         private void RetryUnmappedFiles(List<int> trackFileIds)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
@@ -334,13 +335,16 @@ namespace NzbDrone.Core.Music
             }
         }
 
-        private void RefreshSelectedArtists(List<int> artistIds, bool isNew, CommandTrigger trigger)
+        private void RefreshSelectedArtists(List<int> artistIds, bool isNew, CommandTrigger trigger, CancellationToken cancellationToken = default)
         {
             var updated = false;
             var artists = new List<Artist>();
 
             foreach (var artistId in artistIds)
             {
+                // Stop between artists so a refresh is never abandoned mid-artist
+                cancellationToken.ThrowIfCancellationRequested();
+
                 try
                 {
                     var artist = _artistService.GetArtist(artistId);
@@ -395,7 +399,7 @@ namespace NzbDrone.Core.Music
 
         public void Execute(BulkRefreshArtistCommand message)
         {
-            RefreshSelectedArtists(message.ArtistIds, message.AreNewArtists, message.Trigger);
+            RefreshSelectedArtists(message.ArtistIds, message.AreNewArtists, message.Trigger, message.CancellationToken);
         }
 
         public void Execute(RefreshArtistCommand message)
@@ -405,7 +409,7 @@ namespace NzbDrone.Core.Music
 
             if (message.ArtistIds.Any())
             {
-                RefreshSelectedArtists(message.ArtistIds, isNew, trigger);
+                RefreshSelectedArtists(message.ArtistIds, isNew, trigger, message.CancellationToken);
             }
             else
             {
@@ -421,6 +425,9 @@ namespace NzbDrone.Core.Music
 
                 foreach (var artist in artists)
                 {
+                    // Stop between artists so a refresh is never abandoned mid-artist
+                    message.CancellationToken.ThrowIfCancellationRequested();
+
                     var artistLocal = artist;
                     var manualTrigger = message.Trigger == CommandTrigger.Manual;
 

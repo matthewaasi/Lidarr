@@ -16,6 +16,7 @@ namespace NzbDrone.Core.ImportLists
         }
 
         public override bool SendUpdatesToClient => true;
+        public override bool SupportsCancellation => true;
 
         public override bool IsTypeExclusive => true;
 

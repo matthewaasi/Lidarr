@@ -365,6 +365,9 @@ namespace NzbDrone.Core.Music.Singles
                     break;
                 }
 
+                // Stop between artists so a scan is never abandoned mid-artist
+                command.CancellationToken.ThrowIfCancellationRequested();
+
                 try
                 {
                     _logger.ProgressInfo("Unique Singles scanning {0}", artist.Name);

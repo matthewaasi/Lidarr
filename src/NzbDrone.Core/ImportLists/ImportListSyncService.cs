@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
@@ -57,7 +58,7 @@ namespace NzbDrone.Core.ImportLists
             _logger = logger;
         }
 
-        private List<Album> SyncAll()
+        private List<Album> SyncAll(CancellationToken cancellationToken = default)
         {
             if (_importListFactory.AutomaticAddEnabled().Empty())
             {
@@ -70,19 +71,19 @@ namespace NzbDrone.Core.ImportLists
 
             var listItems = _listFetcherAndParser.Fetch().ToList();
 
-            return ProcessListItems(listItems);
+            return ProcessListItems(listItems, cancellationToken);
         }
 
-        private List<Album> SyncList(ImportListDefinition definition)
+        private List<Album> SyncList(ImportListDefinition definition, CancellationToken cancellationToken = default)
         {
             _logger.ProgressInfo($"Starting Import List Refresh for List {definition.Name}");
 
             var listItems = _listFetcherAndParser.FetchSingleList(definition).ToList();
 
-            return ProcessListItems(listItems);
+            return ProcessListItems(listItems, cancellationToken);
         }
 
-        private List<Album> ProcessListItems(List<ImportListItemInfo> items)
+        private List<Album> ProcessListItems(List<ImportListItemInfo> items, CancellationToken cancellationToken = default)
         {
             var processed = new List<Album>();
             var artistsToAdd = new List<Artist>();
@@ -104,6 +105,9 @@ namespace NzbDrone.Core.ImportLists
 
             foreach (var item in items)
             {
+                // Stop between list items so a sync is never abandoned mid-item
+                cancellationToken.ThrowIfCancellationRequested();
+
                 _logger.ProgressTrace("Processing list item {0}/{1}", reportNumber++, items.Count);
 
                 var importList = importLists.Single(x => x.Id == item.ImportListId);
@@ -341,7 +345,7 @@ namespace NzbDrone.Core.ImportLists
 
         public void Execute(ImportListSyncCommand message)
         {
-            var processed = message.DefinitionId.HasValue ? SyncList(_importListFactory.Get(message.DefinitionId.Value)) : SyncAll();
+            var processed = message.DefinitionId.HasValue ? SyncList(_importListFactory.Get(message.DefinitionId.Value), message.CancellationToken) : SyncAll(message.CancellationToken);
 
             _eventAggregator.PublishEvent(new ImportListSyncCompleteEvent(processed));
         }
