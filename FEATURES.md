@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.41
+# Features — 4.0.0.5292-ai.42
+
+- Downloads linked to a single album use the album recorded when Lidarr grabbed them, including when the download client reports a title that matches a different album.
 
 - Running retag, rescan, artist refresh, unique-singles scan, import list sync and RSS sync tasks can be cancelled from the UI or API, stopping cleanly between files, folders, artists or list items so nothing is left half-done. Rescan cancellation now also takes effect during the import-decision phase, not just between top-level folders.
 
