@@ -10,6 +10,7 @@ namespace NzbDrone.Core.MediaFiles.Commands
 
         public override bool SendUpdatesToClient => true;
         public override bool RequiresDiskAccess => true;
+        public override bool SupportsCancellation => true;
 
         public RetagFilesCommand()
         {

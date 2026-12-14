@@ -461,6 +461,8 @@ namespace NzbDrone.Core.MediaFiles
             _logger.ProgressInfo("Re-tagging {0} files for {1}", trackFiles.Count, artist.Name);
             foreach (var file in trackFiles)
             {
+                // Only cancel between files so a file is never left half-written
+                message.CancellationToken.ThrowIfCancellationRequested();
                 WriteTags(file, false, force: true);
             }
 
@@ -474,10 +476,14 @@ namespace NzbDrone.Core.MediaFiles
 
             foreach (var artist in artistToRename)
             {
+                // Only cancel between files so a file is never left half-written
+                message.CancellationToken.ThrowIfCancellationRequested();
+
                 var trackFiles = _mediaFileService.GetFilesByArtist(artist.Id);
                 _logger.ProgressInfo("Re-tagging all files in artist: {0}", artist.Name);
                 foreach (var file in trackFiles)
                 {
+                    message.CancellationToken.ThrowIfCancellationRequested();
                     WriteTags(file, false, force: true);
                 }
 

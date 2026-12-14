@@ -11,6 +11,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.Commands;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Music;
@@ -464,6 +465,58 @@ namespace NzbDrone.Core.Test.MediaFiles.AudioTagServiceFixture
             }
 
             Subject.ReadAudioTag(_copiedFile).Genres.Should().Equal("Rock", "Alternative Rock", "Blues");
+        }
+
+        [Test]
+        public void retag_artist_should_stop_cleanly_when_cancellation_is_requested()
+        {
+            Mocker.GetMock<IConfigService>()
+                .Setup(x => x.ScrubAudioTags)
+                .Returns(true);
+
+            var artist = Builder<Artist>.CreateNew().Build();
+            Mocker.GetMock<IArtistService>()
+                .Setup(x => x.GetArtists(It.IsAny<List<int>>()))
+                .Returns(new List<Artist> { artist });
+
+            GivenFileCopy("nin.mp3");
+            var firstFile = GivenPopulatedTrackfile(0);
+            firstFile.Path = _copiedFile;
+
+            var secondOriginal = Path.Combine(_testdir, "nin.mp3");
+            var secondPath = Path.Combine(_testdir, $"temp_{Path.GetRandomFileName()}.mp3");
+            File.Copy(secondOriginal, secondPath);
+
+            try
+            {
+                var secondFile = GivenPopulatedTrackfile(0);
+                secondFile.Path = secondPath;
+
+                Mocker.GetMock<IMediaFileService>()
+                    .Setup(x => x.GetFilesByArtist(artist.Id))
+                    .Returns(new List<TrackFile> { firstFile, secondFile });
+
+                var command = new RetagArtistCommand { ArtistIds = new List<int> { artist.Id } };
+                command.SupportsCancellation.Should().BeTrue();
+
+                // Request cancellation as soon as the first file has been fully retagged
+                Mocker.GetMock<IEventAggregator>()
+                    .Setup(v => v.PublishEvent(It.IsAny<TrackFileRetaggedEvent>()))
+                    .Callback(() => command.RequestCancellation());
+
+                Assert.Throws<OperationCanceledException>(() => Subject.Execute(command));
+
+                // The first file was retagged; the second was never started
+                Mocker.GetMock<IEventAggregator>()
+                    .Verify(v => v.PublishEvent(It.IsAny<TrackFileRetaggedEvent>()), Times.Once());
+            }
+            finally
+            {
+                if (File.Exists(secondPath))
+                {
+                    File.Delete(secondPath);
+                }
+            }
         }
     }
 }
