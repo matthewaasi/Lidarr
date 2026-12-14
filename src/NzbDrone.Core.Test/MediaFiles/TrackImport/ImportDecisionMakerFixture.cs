@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using System.Linq;
+using System.Threading;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -525,6 +526,20 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
             Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig).Should().HaveCount(1);
 
             ExceptionVerification.ExpectedErrors(1);
+        }
+
+        [Test]
+        public void should_stop_when_cancellation_is_requested()
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            _idConfig.CancellationToken = cts.Token;
+
+            Assert.Throws<OperationCanceledException>(() => Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig));
+
+            Mocker.GetMock<IIdentificationService>()
+                .Verify(s => s.Identify(It.IsAny<List<LocalTrack>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerConfig>()), Times.Never());
         }
     }
 }

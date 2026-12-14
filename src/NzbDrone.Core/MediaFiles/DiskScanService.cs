@@ -184,13 +184,17 @@ namespace NzbDrone.Core.MediaFiles
             {
                 Filter = filter,
                 IncludeExisting = true,
-                AddNewArtists = addNewArtists
+                AddNewArtists = addNewArtists,
+                CancellationToken = cancellationToken
             };
 
             var decisions = _importDecisionMaker.GetImportDecisions(mediaFileList, null, null, config);
 
             decisionsStopwatch.Stop();
             _logger.Debug("Import decisions complete [{0}]", decisionsStopwatch.Elapsed);
+
+            // Don't start importing if cancellation arrived while decisions were being made
+            cancellationToken.ThrowIfCancellationRequested();
 
             var importStopwatch = Stopwatch.StartNew();
             _importApprovedTracks.Import(decisions, false);

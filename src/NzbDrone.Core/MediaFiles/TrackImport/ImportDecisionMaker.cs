@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO.Abstractions;
 using System.Linq;
+using System.Threading;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
@@ -44,6 +45,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
         public bool AddNewArtists { get; set; }
         public bool UseCachedIdentificationOnly { get; set; }
         public bool IsManualImport { get; set; }
+        public CancellationToken CancellationToken { get; set; }
 
         public string GetMatchingEngine(IConfigService configService)
         {
@@ -91,7 +93,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
             _logger = logger;
         }
 
-        public Tuple<List<LocalTrack>, List<ImportDecision<LocalTrack>>> GetLocalTracks(List<IFileInfo> musicFiles, DownloadClientItem downloadClientItem, ParsedAlbumInfo folderInfo, FilterFilesType filter)
+        public Tuple<List<LocalTrack>, List<ImportDecision<LocalTrack>>> GetLocalTracks(List<IFileInfo> musicFiles, DownloadClientItem downloadClientItem, ParsedAlbumInfo folderInfo, FilterFilesType filter, CancellationToken cancellationToken = default)
         {
             var watch = new System.Diagnostics.Stopwatch();
             watch.Start();
@@ -118,6 +120,9 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
             var i = 1;
             foreach (var file in files)
             {
+                // Stop between files so parsing is never abandoned mid-file
+                cancellationToken.ThrowIfCancellationRequested();
+
                 _logger.ProgressInfo($"Reading file {i++}/{files.Count}");
 
                 var localTrack = new LocalTrack
@@ -159,7 +164,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
             idOverrides ??= new IdentificationOverrides();
             itemInfo ??= new ImportDecisionMakerInfo();
 
-            var trackData = GetLocalTracks(musicFiles, itemInfo.DownloadClientItem, itemInfo.ParsedAlbumInfo, config.Filter);
+            var trackData = GetLocalTracks(musicFiles, itemInfo.DownloadClientItem, itemInfo.ParsedAlbumInfo, config.Filter, config.CancellationToken);
             var localTracks = trackData.Item1;
             var decisions = trackData.Item2;
 
@@ -190,6 +195,9 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
             // group releases that are identified as the same album
             foreach (var album in albums)
             {
+                // Stop between albums so decisions are never abandoned mid-album
+                config.CancellationToken.ThrowIfCancellationRequested();
+
                 var albumDecisions = new List<ImportDecision<LocalAlbumRelease>>();
 
                 foreach (var release in album)

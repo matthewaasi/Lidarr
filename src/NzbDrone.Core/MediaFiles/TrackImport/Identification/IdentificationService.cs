@@ -96,6 +96,9 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             var i = 0;
             foreach (var localRelease in releases)
             {
+                // Stop between releases so identification is never abandoned mid-release
+                config.CancellationToken.ThrowIfCancellationRequested();
+
                 i++;
                 _logger.ProgressInfo($"Identifying album {i}/{releases.Count}");
                 IdentifyRelease(localRelease, idOverrides, config);
