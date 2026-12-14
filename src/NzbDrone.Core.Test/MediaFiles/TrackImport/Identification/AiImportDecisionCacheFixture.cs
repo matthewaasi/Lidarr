@@ -34,7 +34,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             _folders.SetupGet(f => f.AppDataFolder).Returns(_folder);
             _releases = new Mock<IReleaseService>();
             _tracks = new Mock<ITrackService>();
-            _release = new AlbumRelease { Id = 20, Album = new Album { Id = 10, Artist = new Artist { Id = 1 } } };
+            _release = new AlbumRelease { Id = 20, AlbumId = 10, Album = new Album { Id = 10, Artist = new Artist { Id = 1 } } };
             _track = new Track { Id = 30, AlbumReleaseId = 20, Title = "A track" };
             _releases.Setup(r => r.GetRelease(20)).Returns(_release);
             _tracks.Setup(t => t.GetTracks(It.IsAny<IEnumerable<int>>())).Returns(new List<Track> { _track });
@@ -96,6 +96,18 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(result.Item.Tracks, Is.Empty);
             Assert.That(result.Item.AiMatch.Proposed, Is.False);
             Assert.That(result.Rejections.Single().Reason, Does.Contain("Retry AI"));
+        }
+
+        [TestCase(10, true)]
+        [TestCase(99, false)]
+        public void cached_proposal_must_respect_the_album_override(int albumId, bool proposed)
+        {
+            Save();
+
+            var overrides = new IdentificationOverrides { Album = new Album { Id = albumId } };
+            var result = _cache.Read(new List<LocalTrack> { PreviewFile() }, overrides).Single();
+
+            Assert.That(result.Item.AiMatch.Proposed, Is.EqualTo(proposed));
         }
 
         [TestCase(true)]

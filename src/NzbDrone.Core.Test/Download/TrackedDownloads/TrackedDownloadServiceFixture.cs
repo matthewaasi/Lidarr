@@ -34,6 +34,50 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
                 });
         }
 
+        [TestCase(false, "Audio Artist - Audio Single [2018 - FLAC]")]
+        [TestCase(true, "Audio Artist - Audio Single [2018 - FLAC]")]
+        [TestCase(false, "opaque-indexer-name")]
+        public void should_prefer_the_grabbed_album_to_another_album_matched_by_the_client_title(bool refresh, string sourceTitle)
+        {
+            var artist = new Artist { Id = 5 };
+            var grabbedAlbum = new Album { Id = 4, Title = "Audio Single" };
+            var titleMatch = new Album { Id = 6, Title = "Audio Album" };
+            var client = new DownloadClientDefinition { Id = 1, Protocol = nameof(TorrentDownloadProtocol) };
+            var item = new DownloadClientItem
+            {
+                Title = "Audio Artist - Audio Album [2018 - FLAC]",
+                DownloadId = "35238",
+                DownloadClientInfo = new DownloadClientItemClientInfo { Id = client.Id, Protocol = client.Protocol }
+            };
+
+            Mocker.GetMock<IHistoryService>()
+                .Setup(s => s.FindByDownloadId(item.DownloadId))
+                .Returns(new List<EntityHistory>
+                {
+                    new EntityHistory
+                    {
+                        EventType = EntityHistoryEventType.Grabbed,
+                        SourceTitle = sourceTitle,
+                        ArtistId = artist.Id,
+                        Artist = artist,
+                        AlbumId = grabbedAlbum.Id,
+                        Album = grabbedAlbum
+                    }
+                });
+
+            Mocker.GetMock<IParsingService>()
+                .Setup(s => s.Map(It.Is<ParsedAlbumInfo>(info => info.AlbumTitle == "Audio Album"), null))
+                .Returns(new RemoteAlbum { Artist = artist, Albums = new List<Album> { titleMatch } });
+
+            var trackedDownload = Subject.TrackDownload(client, item);
+            if (refresh)
+            {
+                Subject.Handle(new ArtistAddedEvent(artist));
+            }
+
+            trackedDownload.RemoteAlbum.Albums.Select(album => album.Id).Should().Equal(grabbedAlbum.Id);
+        }
+
         [Test]
         public void should_track_downloads_using_the_source_title_if_it_cannot_be_found_using_the_download_title()
         {

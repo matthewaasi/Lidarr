@@ -446,8 +446,8 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
             GivenAudioFiles(new[] { @"C:\Test\preview.flac".AsOsAgnostic() });
             _idConfig.UseCachedIdentificationOnly = true;
             Mocker.GetMock<IAiImportDecisionCache>()
-                .Setup(c => c.Read(It.IsAny<List<LocalTrack>>()))
-                .Returns((List<LocalTrack> files) => files.Select(f => new ImportDecision<LocalTrack>(f, new Rejection("Saved proposal"))).ToList());
+                .Setup(c => c.Read(It.IsAny<List<LocalTrack>>(), _idOverrides))
+                .Returns((List<LocalTrack> files, IdentificationOverrides overrides) => files.Select(f => new ImportDecision<LocalTrack>(f, new Rejection("Saved proposal"))).ToList());
 
             var decisions = Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig);
 
@@ -468,7 +468,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
             Mocker.GetMock<IConfigService>().SetupGet(c => c.ManualMatchingEngine).Returns(useManualOverride ? "Original" : "Inherit");
             Mocker.GetMock<IIdentificationService>().Setup(s => s.Identify(It.IsAny<List<LocalTrack>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerConfig>())).Returns(new List<LocalAlbumRelease>());
             Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig);
-            Mocker.GetMock<IAiImportDecisionCache>().Verify(c => c.Read(It.IsAny<List<LocalTrack>>()), Times.Never());
+            Mocker.GetMock<IAiImportDecisionCache>().Verify(c => c.Read(It.IsAny<List<LocalTrack>>(), _idOverrides), Times.Never());
             Mocker.GetMock<IIdentificationService>().Verify(s => s.Identify(It.IsAny<List<LocalTrack>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerConfig>()), Times.Once());
         }
 
@@ -496,8 +496,8 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
                     release.PopulateMatch();
                     return new List<LocalAlbumRelease> { release };
                 });
-            Mocker.GetMock<IAiImportDecisionCache>().Setup(c => c.Read(It.IsAny<List<LocalTrack>>()))
-                .Returns((List<LocalTrack> files) => files.Select(f => new ImportDecision<LocalTrack>(f, new Rejection("Saved AI review"))).ToList());
+            Mocker.GetMock<IAiImportDecisionCache>().Setup(c => c.Read(It.IsAny<List<LocalTrack>>(), _idOverrides))
+                .Returns((List<LocalTrack> files, IdentificationOverrides overrides) => files.Select(f => new ImportDecision<LocalTrack>(f, new Rejection("Saved AI review"))).ToList());
 
             var result = Subject.GetImportDecisions(_fileInfos, _idOverrides, null, _idConfig);
             Assert.That(result.Count, Is.EqualTo(1));
@@ -507,7 +507,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport
             }
 
             Mocker.GetMock<IIdentificationService>().Verify(s => s.Identify(It.IsAny<List<LocalTrack>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerConfig>()), Times.Once());
-            Mocker.GetMock<IAiImportDecisionCache>().Verify(c => c.Read(It.IsAny<List<LocalTrack>>()), nativeAccepted ? Times.Never() : Times.Once());
+            Mocker.GetMock<IAiImportDecisionCache>().Verify(c => c.Read(It.IsAny<List<LocalTrack>>(), _idOverrides), nativeAccepted ? Times.Never() : Times.Once());
             Mocker.GetMock<IAiImportDecisionCache>().Verify(c => c.Save(It.IsAny<List<ImportDecision<LocalTrack>>>()), Times.Never());
         }
 

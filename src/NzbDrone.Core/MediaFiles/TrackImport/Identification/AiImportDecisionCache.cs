@@ -14,7 +14,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
     public interface IAiImportDecisionCache
     {
         void Save(List<ImportDecision<LocalTrack>> decisions);
-        List<ImportDecision<LocalTrack>> Read(List<LocalTrack> files);
+        List<ImportDecision<LocalTrack>> Read(List<LocalTrack> files, IdentificationOverrides idOverrides = null);
     }
 
     public class AiImportDecisionCache : IAiImportDecisionCache
@@ -94,7 +94,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             }
         }
 
-        public List<ImportDecision<LocalTrack>> Read(List<LocalTrack> files)
+        public List<ImportDecision<LocalTrack>> Read(List<LocalTrack> files, IdentificationOverrides idOverrides = null)
         {
             Dictionary<string, CachedAiImportDecision> entries;
             try
@@ -122,6 +122,12 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                     }
 
                     var release = cached.ReleaseId > 0 ? _releases.GetRelease(cached.ReleaseId) : null;
+                    if (release != null && !MatchesOverride(release, idOverrides))
+                    {
+                        result.Add(Unassessed(file));
+                        continue;
+                    }
+
                     var tracks = cached.TrackIds.Count > 0 ? _tracks.GetTracks(cached.TrackIds) : new List<Track>();
                     if (tracks.Count != cached.TrackIds.Count || tracks.Any(t => t.AlbumReleaseId != cached.ReleaseId) ||
                         (cached.AiMatch.Proposed && (release == null || tracks.Count == 0)))
@@ -147,6 +153,16 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             }
 
             return result;
+        }
+
+        private static bool MatchesOverride(AlbumRelease release, IdentificationOverrides idOverrides)
+        {
+            if (idOverrides?.AlbumRelease != null)
+            {
+                return release.Id == idOverrides.AlbumRelease.Id;
+            }
+
+            return idOverrides?.Album == null || release.AlbumId == idOverrides.Album.Id;
         }
 
         private static ImportDecision<LocalTrack> Unassessed(LocalTrack file)

@@ -82,7 +82,7 @@ namespace NzbDrone.Core.Download
                 return;
             }
 
-            var artist = _parsingService.GetArtist(trackedDownload.DownloadItem.Title);
+            var artist = trackedDownload.RemoteAlbum?.Artist ?? _parsingService.GetArtist(trackedDownload.DownloadItem.Title);
 
             if (artist == null)
             {

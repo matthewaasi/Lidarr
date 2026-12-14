@@ -14,6 +14,7 @@ using NzbDrone.Core.Music;
 using NzbDrone.Core.Music.Events;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.Download.TrackedDownloads
 {
@@ -68,11 +69,80 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 
         private void UpdateCachedItem(TrackedDownload trackedDownload)
         {
-            var parsedAlbumInfo = Parser.Parser.ParseAlbumTitle(trackedDownload.DownloadItem.Title);
+            var historyItems = _historyService.FindByDownloadId(trackedDownload.DownloadItem.DownloadId)
+                .OrderByDescending(h => h.Date)
+                .ToList();
 
-            trackedDownload.RemoteAlbum = parsedAlbumInfo == null ? null : _parsingService.Map(parsedAlbumInfo);
+            UpdateRemoteAlbum(trackedDownload, historyItems);
+        }
+
+        private void UpdateRemoteAlbum(TrackedDownload trackedDownload, List<EntityHistory> historyItems)
+        {
+            var grabs = historyItems.Where(h => h.EventType == EntityHistoryEventType.Grabbed).ToList();
+            var latestGrab = grabs.FirstOrDefault();
+
+            trackedDownload.Indexer = latestGrab?.Data?.GetValueOrDefault("indexer");
+            trackedDownload.Added = latestGrab?.Date;
+            trackedDownload.RemoteAlbum = latestGrab == null
+                ? MapByTitle(trackedDownload.DownloadItem.Title, historyItems.FirstOrDefault())
+                : MapGrabbedAlbum(latestGrab, grabs);
+
+            if (trackedDownload.RemoteAlbum == null)
+            {
+                return;
+            }
 
             _aggregationService.Augment(trackedDownload.RemoteAlbum);
+            trackedDownload.RemoteAlbum.CustomFormats = _formatCalculator.ParseCustomFormat(trackedDownload.RemoteAlbum, trackedDownload.DownloadItem.TotalSize);
+        }
+
+        private static RemoteAlbum MapGrabbedAlbum(EntityHistory grab, List<EntityHistory> grabs)
+        {
+            // A valid client title can still point at a different album than the one requested.
+            var albums = grabs.Where(h => h.ArtistId == grab.ArtistId && h.SourceTitle == grab.SourceTitle)
+                .Select(h => h.Album)
+                .DistinctBy(a => a.Id)
+                .ToList();
+
+            var parsed = Parser.Parser.ParseAlbumTitle(grab.SourceTitle) ?? new ParsedAlbumInfo
+            {
+                ReleaseTitle = grab.SourceTitle,
+                ArtistName = grab.Artist.Name,
+                AlbumTitle = albums.Count == 1 ? albums[0].Title : null
+            };
+
+            parsed.Quality = grab.Quality ?? parsed.Quality ?? new QualityModel();
+            parsed.ReleaseGroup = grab.Data?.GetValueOrDefault("releaseGroup") ?? parsed.ReleaseGroup;
+
+            var remoteAlbum = new RemoteAlbum
+            {
+                Artist = grab.Artist,
+                Albums = albums,
+                ParsedAlbumInfo = parsed
+            };
+
+            if (Enum.TryParse(grab.Data?.GetValueOrDefault("indexerFlags"), true, out IndexerFlags flags))
+            {
+                remoteAlbum.Release = new ReleaseInfo { IndexerFlags = flags };
+            }
+
+            return remoteAlbum;
+        }
+
+        private RemoteAlbum MapByTitle(string title, EntityHistory history)
+        {
+            var parsed = Parser.Parser.ParseAlbumTitle(title);
+            var remoteAlbum = parsed == null ? null : _parsingService.Map(parsed);
+
+            if (history == null || remoteAlbum?.Artist != null && remoteAlbum.Albums.Any())
+            {
+                return remoteAlbum;
+            }
+
+            parsed = Parser.Parser.ParseAlbumTitle(history.SourceTitle) ??
+                     Parser.Parser.ParseAlbumTitleWithSearchCriteria(history.SourceTitle, history.Artist, new List<Album> { history.Album });
+
+            return parsed == null ? remoteAlbum : _parsingService.Map(parsed, history.ArtistId, Array.Empty<int>());
         }
 
         public void StopTracking(string downloadId)
@@ -125,14 +195,6 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                     .OrderByDescending(h => h.Date)
                     .ToList();
 
-                // TODO: Create release info from history and use that here, so we don't loose indexer flags!
-                var parsedAlbumInfo = Parser.Parser.ParseAlbumTitle(trackedDownload.DownloadItem.Title);
-
-                if (parsedAlbumInfo != null)
-                {
-                    trackedDownload.RemoteAlbum = _parsingService.Map(parsedAlbumInfo);
-                }
-
                 var downloadHistory = _downloadHistoryService.GetLatestDownloadHistoryItem(downloadItem.DownloadId);
 
                 if (downloadHistory != null)
@@ -147,63 +209,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                     }
                 }
 
-                if (historyItems.Any())
-                {
-                    var firstHistoryItem = historyItems.First();
-                    var grabbedEvent = historyItems.FirstOrDefault(v => v.EventType == EntityHistoryEventType.Grabbed);
-
-                    trackedDownload.Indexer = grabbedEvent?.Data?.GetValueOrDefault("indexer");
-                    trackedDownload.Added = grabbedEvent?.Date;
-
-                    if (parsedAlbumInfo == null ||
-                        trackedDownload.RemoteAlbum?.Artist == null ||
-                        trackedDownload.RemoteAlbum.Albums.Empty())
-                    {
-                        // Try parsing the original source title and if that fails, try parsing it as a special
-                        var historyArtist = firstHistoryItem.Artist;
-                        var historyAlbums = new List<Album> { firstHistoryItem.Album };
-
-                        parsedAlbumInfo = Parser.Parser.ParseAlbumTitle(firstHistoryItem.SourceTitle);
-
-                        if (parsedAlbumInfo != null)
-                        {
-                            trackedDownload.RemoteAlbum = _parsingService.Map(parsedAlbumInfo,
-                                firstHistoryItem.ArtistId,
-                                historyItems.Where(v => v.EventType == EntityHistoryEventType.Grabbed)
-                                    .Select(h => h.AlbumId).Distinct());
-                        }
-                        else
-                        {
-                            parsedAlbumInfo =
-                                Parser.Parser.ParseAlbumTitleWithSearchCriteria(firstHistoryItem.SourceTitle,
-                                    historyArtist,
-                                    historyAlbums);
-
-                            if (parsedAlbumInfo != null)
-                            {
-                                trackedDownload.RemoteAlbum = _parsingService.Map(parsedAlbumInfo,
-                                    firstHistoryItem.ArtistId,
-                                    historyItems.Where(v => v.EventType == EntityHistoryEventType.Grabbed)
-                                        .Select(h => h.AlbumId).Distinct());
-                            }
-                        }
-                    }
-
-                    if (trackedDownload.RemoteAlbum != null &&
-                        Enum.TryParse(grabbedEvent?.Data?.GetValueOrDefault("indexerFlags"), true, out IndexerFlags flags))
-                    {
-                        trackedDownload.RemoteAlbum.Release ??= new ReleaseInfo();
-                        trackedDownload.RemoteAlbum.Release.IndexerFlags = flags;
-                    }
-                }
-
-                if (trackedDownload.RemoteAlbum != null)
-                {
-                    _aggregationService.Augment(trackedDownload.RemoteAlbum);
-
-                    // Calculate custom formats
-                    trackedDownload.RemoteAlbum.CustomFormats = _formatCalculator.ParseCustomFormat(trackedDownload.RemoteAlbum, downloadItem.TotalSize);
-                }
+                UpdateRemoteAlbum(trackedDownload, historyItems);
 
                 // Track it so it can be displayed in the queue even though we can't determine which artist it is for
                 if (trackedDownload.RemoteAlbum == null)

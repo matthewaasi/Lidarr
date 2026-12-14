@@ -173,7 +173,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
             var matchingEngine = config.GetMatchingEngine(_configService);
             if (config.UseCachedIdentificationOnly && matchingEngine != "Original" && matchingEngine != "Hybrid")
             {
-                decisions.AddRange(_aiDecisionCache.Read(localTracks));
+                decisions.AddRange(_aiDecisionCache.Read(localTracks, idOverrides));
                 return decisions;
             }
 
@@ -184,7 +184,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport
                 var unresolved = releases.Where(r => !NativeMatchPolicy.IsAccepted(r, config.NewDownload, _configService, _logger)).ToList();
                 foreach (var release in unresolved)
                 {
-                    decisions.AddRange(_aiDecisionCache.Read(release.LocalTracks));
+                    decisions.AddRange(_aiDecisionCache.Read(release.LocalTracks, idOverrides));
                 }
 
                 releases = releases.Except(unresolved).ToList();

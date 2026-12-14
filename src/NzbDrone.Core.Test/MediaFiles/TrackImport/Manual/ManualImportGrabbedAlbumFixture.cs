@@ -55,7 +55,8 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Manual
 
         private void GivenAFolder(string folder)
         {
-            _trackedDownload.DownloadItem.OutputPath = new OsPath(folder.AsOsAgnostic());
+            folder = folder.AsOsAgnostic();
+            _trackedDownload.DownloadItem.OutputPath = new OsPath(folder);
 
             var file = new Mock<IFileInfo>();
             file.SetupGet(f => f.FullName).Returns(folder);
@@ -67,7 +68,8 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Manual
 
         private void GivenAFile(string file)
         {
-            _trackedDownload.DownloadItem.OutputPath = new OsPath(file.AsOsAgnostic());
+            file = file.AsOsAgnostic();
+            _trackedDownload.DownloadItem.OutputPath = new OsPath(file);
 
             var fileInfo = new Mock<IFileInfo>();
             fileInfo.SetupGet(f => f.FullName).Returns(file);
@@ -113,6 +115,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Manual
 
             Subject.GetMediaFiles(folder, DownloadId, null, FilterFilesType.None, false);
 
+            Assert.That(_capturedOverrides, Is.Not.Null);
             Assert.That(_capturedOverrides?.Album, Is.Null);
         }
     }
