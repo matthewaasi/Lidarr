@@ -385,7 +385,7 @@ class InteractiveImportRow extends Component {
                         {aiMatch.isCached ? <div>{translate('SavedAiMatchingResult')}</div> : null}
                         <div>{aiMatch.reason}</div>
                         {aiMatch.model ? <div>Model: {aiMatch.model}</div> : null}
-                        {aiMatch.proposed ? <div>AI confidence: {Math.round(aiMatch.confidence * 100)}%</div> : null}
+                        {aiMatch.proposed && aiMatch.model ? <div>AI confidence: {Math.round(aiMatch.confidence * 100)}%</div> : null}
                         {(aiMatch.candidates || []).map((candidate) => <div key={candidate}>{candidate}</div>)}
                       </li>
                     ) : null}

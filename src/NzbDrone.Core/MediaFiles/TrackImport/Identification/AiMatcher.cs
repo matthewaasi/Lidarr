@@ -78,8 +78,19 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 // Local tokens also work for remote metadata whose database IDs have not been assigned yet.
                 var files = localRelease.LocalTracks.Concat(extraTracks).DistinctBy(x => x.Path).ToList();
                 var input = BuildInput(files, candidates);
-                var answer = new AiStages(_client, settings, _logger).Complete(input);
-                ApplyAnswer(localRelease, files, candidates, answer, settings, candidateDescriptions);
+                try
+                {
+                    var answer = new AiStages(_client, settings, _logger).Complete(input);
+                    ApplyAnswer(localRelease, files, candidates, answer, settings, candidateDescriptions);
+                }
+                catch (AiMappingException ex)
+                {
+                    _logger.Debug("Discarded AI mapping: {0}", ex.Message);
+                    if (!TryApplyRecordingMatch(localRelease, candidates, settings, candidateDescriptions, "rejecting the invalid AI mapping"))
+                    {
+                        Review(localRelease, "AI matching failed: " + ex.Message, settings.Model, candidateDescriptions, true);
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -276,39 +287,75 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             // Validate everything before mutating the release. An invalid last row must invalidate the batch.
             if (candidate == null || albumConfidence < settings.MinimumConfidence)
             {
-                var recordingMatch = settings.Automatic && settings.ApproveRecordingMatches &&
-                                     localRelease.LocalTracks.All(file => results.TryGetValue(file, out var result) && result.Status != "no_match")
-                    ? FindRecordingMatch(localRelease.LocalTracks, candidates)
-                    : null;
-
-                if (recordingMatch == null)
+                if (localRelease.LocalTracks.All(file => results.TryGetValue(file, out var result) && result.Status != "no_match") &&
+                    TryApplyRecordingMatch(localRelease, candidates, settings, descriptions, "the AI could not confidently identify the release"))
                 {
-                    Review(localRelease, "Release requires review: " + albumReason, settings.Model, descriptions);
-                    foreach (var pair in results.Where(p => p.Value.Status == "no_match"))
-                    {
-                        pair.Key.AiMatch = pair.Value;
-                    }
-
                     return;
                 }
 
-                (candidate, mapping) = recordingMatch.Value;
-                files = localRelease.LocalTracks;
-                candidateIndex = candidates.IndexOf(candidate);
-                candidateId = "c" + candidateIndex;
-                albumReason = "Approved by matching audio fingerprints, titles and durations despite uncertain AI release identification";
-                foreach (var (file, match) in mapping.Mapping)
+                Review(localRelease, "Release requires review: " + albumReason, settings.Model, descriptions);
+                foreach (var pair in results.Where(p => p.Value.Status == "no_match"))
                 {
-                    var result = results[file];
-                    result.Accepted = true;
-                    result.Proposed = true;
-                    result.Status = "match";
-                    result.Reason = albumReason;
-                    result.CandidateId = candidateId;
-                    result.TrackId = $"c{candidateIndex}t{candidate.AlbumRelease.Tracks.Value.IndexOf(match.Item1)}";
+                    pair.Key.AiMatch = pair.Value;
                 }
+
+                return;
             }
 
+            ApplyMatch(localRelease, files, candidate, mapping, results, new AiMatchResult
+            {
+                Accepted = true, // Album identity validated; each file retains its independent review/import decision.
+                Proposed = true,
+                Confidence = albumConfidence,
+                Reason = albumReason,
+                Model = settings.Model,
+                CandidateId = candidateId,
+                Candidates = descriptions
+            });
+        }
+
+        private static bool TryApplyRecordingMatch(LocalAlbumRelease localRelease, List<CandidateAlbumRelease> candidates, AiSettings settings, List<string> descriptions, string failureReason)
+        {
+            var recordingMatch = settings.Automatic && settings.ApproveRecordingMatches
+                ? FindRecordingMatch(localRelease.LocalTracks, candidates)
+                : null;
+            if (recordingMatch == null)
+            {
+                return false;
+            }
+
+            var (candidate, mapping) = recordingMatch.Value;
+            var candidateId = "c" + candidates.IndexOf(candidate);
+            var reason = "Approved by matching audio fingerprints, titles and durations after " + failureReason;
+            var results = mapping.Mapping.ToDictionary(pair => pair.Key, pair => new AiMatchResult
+            {
+                Accepted = true,
+                Proposed = true,
+                Status = "match",
+                Reason = reason,
+                CandidateId = candidateId,
+                TrackId = $"{candidateId}t{candidate.AlbumRelease.Tracks.Value.IndexOf(pair.Value.Item1)}",
+                Candidates = descriptions
+            });
+            ApplyMatch(localRelease, localRelease.LocalTracks, candidate, mapping, results, new AiMatchResult
+            {
+                Accepted = true,
+                Proposed = true,
+                Reason = reason,
+                CandidateId = candidateId,
+                Candidates = descriptions
+            });
+            return true;
+        }
+
+        private static void ApplyMatch(
+            LocalAlbumRelease localRelease,
+            List<LocalTrack> files,
+            CandidateAlbumRelease candidate,
+            TrackMapping mapping,
+            Dictionary<LocalTrack, AiMatchResult> results,
+            AiMatchResult albumMatch)
+        {
             var allowedPaths = new HashSet<string>(localRelease.LocalTracks.Select(f => f.Path)
                 .Concat(candidate.ExistingTracks.Select(f => f.Path)));
             if (mapping.Mapping.Keys.Any(f => !allowedPaths.Contains(f.Path)))
@@ -321,19 +368,10 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             mapping.LocalExtra = localRelease.LocalTracks.Concat(localRelease.ExistingTracks).Where(f => !mapping.Mapping.ContainsKey(f)).ToList();
             mapping.MBExtra = candidate.AlbumRelease.Tracks.Value.Except(mapping.Mapping.Values.Select(t => t.Item1)).ToList();
             localRelease.TrackMapping = mapping;
-            localRelease.AiMatch = new AiMatchResult
+            localRelease.AiMatch = albumMatch;
+            foreach (var (file, result) in results)
             {
-                Accepted = true, // Album identity validated; each file retains its independent review/import decision.
-                Proposed = true,
-                Confidence = albumConfidence,
-                Reason = albumReason,
-                Model = settings.Model,
-                CandidateId = candidateId,
-                Candidates = descriptions
-            };
-            foreach (var file in files)
-            {
-                file.AiMatch = results[file];
+                file.AiMatch = result;
             }
 
             localRelease.PopulateMatch();

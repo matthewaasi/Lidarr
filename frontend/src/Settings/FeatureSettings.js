@@ -139,7 +139,7 @@ class FeatureSettings extends Component {
                       </select>
                     </label>
                     {this.field('aiConfidencePercent', 'Minimum AI confidence (%)', { type: 'number', min: 1, max: 100, required: true })}
-                    {this.field('aiApproveRecordingMatches', 'Auto-approve verified recordings when the edition is uncertain', { type: 'checkbox' }, 'Requires Automatic AI import mode and audio fingerprinting for these files. Each file must match a MusicBrainz recording by audio fingerprint, title, and duration within 2 seconds. If several editions of the same album qualify, Lidarr uses the monitored edition. Ambiguous albums still require review.')}
+                    {this.field('aiApproveRecordingMatches', 'Auto-approve verified recordings when the edition is uncertain', { type: 'checkbox' }, 'Requires Automatic AI import mode and audio fingerprinting for these files. Each file must match a MusicBrainz recording by audio fingerprint, title, and duration within 2 seconds. Lidarr can use this evidence if the AI track mapping is invalid. If several editions of the same album qualify, Lidarr uses the monitored edition. Ambiguous albums still require review.')}
                     <p>Saved server, model, mode and confidence values override the corresponding Docker environment defaults. Staging, timeout and API-key environment settings remain available.</p>
                   </>
                 )}

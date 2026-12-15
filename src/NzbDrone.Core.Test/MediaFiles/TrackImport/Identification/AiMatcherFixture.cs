@@ -633,14 +633,14 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(new NoMissingOrUnmatchedTracksSpecification(LogManager.GetLogger("test")).IsSatisfiedBy(_local, null).Accepted, Is.False);
         }
 
-        [TestCase("duplicate-track")]
-        [TestCase("unknown-track")]
-        [TestCase("duplicate-file")]
-        [TestCase("missing-file")]
-        [TestCase("unknown-release")]
-        [TestCase("invalid-confidence")]
-        [TestCase("missing-reason")]
-        public void invalid_responses_should_invalidate_entire_batch(string corruption)
+        [TestCase("duplicate-track", "track c0t0 to more than one file")]
+        [TestCase("unknown-track", "file f1 to a track outside the selected release")]
+        [TestCase("duplicate-file", "file f0 more than once")]
+        [TestCase("missing-file", "must cover every supplied file exactly once")]
+        [TestCase("unknown-release", "outside the supplied candidates")]
+        [TestCase("invalid-confidence", "outside 0..1")]
+        [TestCase("missing-reason", "omitted its reason")]
+        public void invalid_responses_should_invalidate_entire_batch(string corruption, string expectedReason)
         {
             switch (corruption)
             {
@@ -656,6 +656,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Identify();
             Assert.That(_local.AlbumRelease, Is.Null);
             Assert.That(_local.LocalTracks.All(f => !f.AiMatch.Accepted && !f.Tracks.Any()), Is.True);
+            Assert.That(_local.AiMatch.Reason, Does.Contain(expectedReason));
         }
 
         [TestCase("unselected", true)]
@@ -667,7 +668,14 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [TestCase("duration", false)]
         [TestCase("review-mode", false)]
         [TestCase("no-match", false)]
-        [TestCase("invalid-response", false)]
+        [TestCase("duplicate-file", true)]
+        [TestCase("duplicate-track", true)]
+        [TestCase("cross-release-track", true)]
+        [TestCase("bad-track-type", true)]
+        [TestCase("invalid-response-without-fingerprint", false)]
+        [TestCase("invalid-response-in-review-mode", false)]
+        [TestCase("invalid-response-with-option-disabled", false)]
+        [TestCase("invalid-confidence", false)]
         public void recording_fallback_requires_verified_evidence_and_an_unambiguous_album(string scenario, bool accepted)
         {
             _settings.ApproveRecordingMatches = true;
@@ -683,7 +691,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 file.FileTrackInfo.Duration = TimeSpan.FromMilliseconds(tracks[i].Duration);
             }
 
-            if (scenario != "low-confidence")
+            if (scenario is not ("low-confidence" or "duplicate-track" or "cross-release-track" or "bad-track-type"))
             {
                 _answer["candidateId"] = JValue.CreateNull();
                 foreach (var row in _answer["files"])
@@ -722,7 +730,23 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 case "duration": lastFile.FileTrackInfo.Duration += TimeSpan.FromMilliseconds(2001); break;
                 case "review-mode": _settings.Automatic = false; break;
                 case "no-match": _answer["files"][1]["status"] = "no_match"; break;
-                case "invalid-response": _answer["files"][1]["fileId"] = "f0"; break;
+                case "duplicate-file": _answer["files"][1]["fileId"] = "f0"; break;
+                case "duplicate-track": _answer["files"][1]["trackId"] = "c0t0"; break;
+                case "cross-release-track": _answer["files"][1]["trackId"] = "c1t1"; break;
+                case "bad-track-type": _answer["files"][1]["trackId"] = new JArray("c0t1"); break;
+                case "invalid-response-without-fingerprint":
+                    _answer["files"][1]["fileId"] = "f0";
+                    lastFile.AcoustIdResults.Clear();
+                    break;
+                case "invalid-response-in-review-mode":
+                    _answer["files"][1]["fileId"] = "f0";
+                    _settings.Automatic = false;
+                    break;
+                case "invalid-response-with-option-disabled":
+                    _answer["files"][1]["fileId"] = "f0";
+                    _settings.ApproveRecordingMatches = false;
+                    break;
+                case "invalid-confidence": _answer["confidence"] = 1.5; break;
             }
 
             Identify();

@@ -8,6 +8,14 @@ using NLog;
 
 namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 {
+    internal sealed class AiMappingException : Exception
+    {
+        public AiMappingException(string message)
+            : base(message)
+        {
+        }
+    }
+
     // Work only on JSON until every stage succeeds. The caller applies one globally validated result.
     internal sealed class AiStages
     {
@@ -227,13 +235,13 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             var id = selection["candidateId"];
             if (id == null || (id.Type != JTokenType.String && id.Type != JTokenType.Null))
             {
-                throw new InvalidDataException("AI reconciliation returned an invalid release token");
+                throw new AiMappingException("AI reconciliation returned an invalid release token");
             }
 
             var candidate = ((JArray)input["candidates"]).SingleOrDefault(c => (string)c["candidateId"] == (string)id);
             if (id.Type == JTokenType.String && candidate == null)
             {
-                throw new InvalidDataException("AI reconciliation selected a release outside the supplied candidates");
+                throw new AiMappingException("AI reconciliation selected a release outside the supplied candidates");
             }
 
             if (candidate == null || confidence < _settings.MinimumConfidence)
@@ -356,13 +364,13 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             var token = answer["candidateId"];
             if (token == null || (token.Type != JTokenType.String && token.Type != JTokenType.Null))
             {
-                throw new InvalidDataException("AI stage returned an invalid release candidate token");
+                throw new AiMappingException("AI stage returned an invalid release candidate token");
             }
 
             var candidate = ((JArray)input["candidates"]).SingleOrDefault(c => (string)c["candidateId"] == (string)token);
             if (token.Type == JTokenType.String && candidate == null)
             {
-                throw new InvalidDataException("AI stage selected a release outside the supplied candidates");
+                throw new AiMappingException("AI stage selected a release outside the supplied candidates");
             }
 
             var files = ((JArray)input["files"]).Select(f => (string)f["fileId"]).ToHashSet();
@@ -370,25 +378,48 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             var rows = answer["files"] as JArray;
             if (rows == null || rows.Count != files.Count)
             {
-                throw new InvalidDataException("AI stage must cover every supplied file exactly once");
+                throw new AiMappingException("AI stage must cover every supplied file exactly once");
             }
 
             var seenFiles = new HashSet<string>();
             var seenTracks = new HashSet<string>();
-            foreach (var row in rows)
+            foreach (var entry in rows)
             {
+                if (entry is not JObject row || row["fileId"]?.Type != JTokenType.String || !files.Contains((string)row["fileId"]))
+                {
+                    throw new AiMappingException("AI mapping contains an unknown or invalid file token");
+                }
+
                 AiMatcher.Confidence(row["confidence"]);
                 AiMatcher.Reason(row["reason"]);
                 var fileId = (string)row["fileId"];
-                var track = row["trackId"];
-                var status = (string)row["status"];
-                if (!files.Contains(fileId) || !seenFiles.Add(fileId) || track == null ||
-                    (track.Type != JTokenType.String && track.Type != JTokenType.Null) ||
-                    (status != "match" && status != "review" && status != "no_match") ||
-                    (status == "match") != (track.Type == JTokenType.String) ||
-                    (track.Type == JTokenType.String && (!tracks.Contains((string)track) || !seenTracks.Add((string)track))))
+                if (!seenFiles.Add(fileId))
                 {
-                    throw new InvalidDataException("AI returned invalid, duplicate, or cross-release file/track tokens");
+                    throw new AiMappingException($"AI mapping lists file {fileId} more than once");
+                }
+
+                var track = row["trackId"];
+                var status = row["status"]?.Type == JTokenType.String ? (string)row["status"] : null;
+                if (track == null || (track.Type != JTokenType.String && track.Type != JTokenType.Null) ||
+                    status is not ("match" or "review" or "no_match") || (status == "match") != (track.Type == JTokenType.String))
+                {
+                    throw new AiMappingException($"AI mapping has an invalid track assignment or match status for file {fileId}");
+                }
+
+                if (track.Type == JTokenType.Null)
+                {
+                    continue;
+                }
+
+                var trackId = (string)track;
+                if (!tracks.Contains(trackId))
+                {
+                    throw new AiMappingException($"AI mapping assigns file {fileId} to a track outside the selected release");
+                }
+
+                if (!seenTracks.Add(trackId))
+                {
+                    throw new AiMappingException($"AI mapping assigns track {trackId} to more than one file");
                 }
             }
         }

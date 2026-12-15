@@ -13,6 +13,8 @@ The matcher validates complete file coverage, distinct file and track tokens, se
 
 `Review` mode keeps validated proposals visible in Manual Import but rejects automatic import. Explicitly selecting and importing in Manual Import is a human approval. The UI does not automatically select AI review proposals or true-error rows. `Automatic` mode permits validated mappings above the configured confidence threshold through the normal import safeguards. New downloads must identify every expected track in the selected release; missing or unresolved expected tracks block the entire release's automatic import. Other album safeguards, such as wanted-release and upgrade checks, still apply.
 
+In Automatic mode, the optional verified-recording setting can recover when the AI cannot select a release or returns an invalid mapping. Lidarr verifies each file against its candidate tracks using the audio fingerprint, title, and duration within two seconds. If multiple editions qualify, they must agree on the album and recordings, with one monitored edition. The normal import checks still apply.
+
 Existing candidate retrieval can still exclude an album or artist. AI does not search the entire MusicBrainz database itself. If no useful candidate appears, narrow or select the artist/album/release in Manual Import and request mapping again. A large batch is rejected for review rather than silently dropping candidates.
 
 ## Configuration
