@@ -5,9 +5,10 @@ import createArtistSelector from 'Store/Selectors/createArtistSelector';
 import createTrackFileSelector from 'Store/Selectors/createTrackFileSelector';
 import AlbumRow from './AlbumRow';
 
-const activeQueueStates = [
+const purpleBadgeQueueStates = [
   'downloading',
   'importBlocked',
+  'importFailed',
   'importPending',
   'importing'
 ];
@@ -22,7 +23,7 @@ function createMapStateToProps() {
       const isDownloading = queueItems.some(
         (item) =>
           item.albumId === albumId &&
-          (!item.trackedDownloadState || activeQueueStates.includes(item.trackedDownloadState))
+          (!item.trackedDownloadState || purpleBadgeQueueStates.includes(item.trackedDownloadState))
       );
 
       return {
