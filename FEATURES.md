@@ -1,4 +1,4 @@
-# Features — 4.0.0.5292-ai.44
+# Features — 4.0.0.5292-ai.45
 
 - Optional recording-based automatic import when AI cannot identify the edition confidently or returns an invalid track mapping. The fingerprint, title, and duration must agree for every file.
 

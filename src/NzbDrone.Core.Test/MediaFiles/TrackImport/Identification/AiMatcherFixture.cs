@@ -633,6 +633,49 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(new NoMissingOrUnmatchedTracksSpecification(LogManager.GetLogger("test")).IsSatisfiedBy(_local, null).Accepted, Is.False);
         }
 
+        [TestCase("match", true)]
+        [TestCase("review", false)]
+        public void retries_invalid_assignment_with_conflicting_recording_tag_and_no_fingerprint(string correctedStatus, bool accepted)
+        {
+            _local.LocalTracks.RemoveAt(1);
+            var track = _candidates[0].AlbumRelease.Tracks.Value[0];
+            _candidates[0].AlbumRelease.Tracks.Value.RemoveAt(1);
+            track.Title = "Pop It";
+            track.Duration = 152530;
+            track.ForeignRecordingId = "2cf92ce9-51ee-4575-a694-123e1387bfd5";
+            var file = _local.LocalTracks.Single();
+            file.FileTrackInfo.Title = track.Title;
+            file.FileTrackInfo.Duration = TimeSpan.FromMilliseconds(track.Duration);
+            file.FileTrackInfo.RecordingMBId = "4b48c498-ba38-441f-bbd7-70eaee3d5a90";
+            file.AcoustIdResults = null;
+            ((JArray)_answer["files"]).RemoveAt(1);
+            _answer["files"][0]["trackId"] = JValue.CreateNull();
+            _settings.ApproveRecordingMatches = true;
+
+            var responses = 0;
+            _client.Setup(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>())).Returns((JObject request, AiSettings _) =>
+            {
+                if (++responses == 2)
+                {
+                    Assert.That((string)request["messages"][0]["content"], Does.Contain("inconsistent status and trackId"));
+                    _answer["files"][0]["status"] = correctedStatus;
+                    if (accepted)
+                    {
+                        _answer["files"][0]["trackId"] = "c0t0";
+                    }
+                }
+
+                return Response(_answer);
+            });
+
+            Identify();
+
+            Assert.That(responses, Is.EqualTo(2));
+            Assert.That(file.AiMatch.Accepted, Is.EqualTo(accepted));
+            Assert.That(file.AiMatch.IsError, Is.False);
+            Assert.That(file.Tracks, Has.Count.EqualTo(accepted ? 1 : 0));
+        }
+
         [TestCase("duplicate-track", "track c0t0 to more than one file")]
         [TestCase("unknown-track", "file f1 to a track outside the selected release")]
         [TestCase("duplicate-file", "file f0 more than once")]
@@ -672,6 +715,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
         [TestCase("duplicate-track", true)]
         [TestCase("cross-release-track", true)]
         [TestCase("bad-track-type", true)]
+        [TestCase("retry-timeout", true)]
         [TestCase("invalid-response-without-fingerprint", false)]
         [TestCase("invalid-response-in-review-mode", false)]
         [TestCase("invalid-response-with-option-disabled", false)]
@@ -691,7 +735,7 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 file.FileTrackInfo.Duration = TimeSpan.FromMilliseconds(tracks[i].Duration);
             }
 
-            if (scenario is not ("low-confidence" or "duplicate-track" or "cross-release-track" or "bad-track-type"))
+            if (scenario is not ("low-confidence" or "duplicate-track" or "cross-release-track" or "bad-track-type" or "retry-timeout"))
             {
                 _answer["candidateId"] = JValue.CreateNull();
                 foreach (var row in _answer["files"])
@@ -734,6 +778,12 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
                 case "duplicate-track": _answer["files"][1]["trackId"] = "c0t0"; break;
                 case "cross-release-track": _answer["files"][1]["trackId"] = "c1t1"; break;
                 case "bad-track-type": _answer["files"][1]["trackId"] = new JArray("c0t1"); break;
+                case "retry-timeout":
+                    _answer["files"][1]["trackId"] = new JArray("c0t1");
+                    _client.SetupSequence(c => c.Complete(It.IsAny<JObject>(), It.IsAny<AiSettings>()))
+                        .Returns(Response(_answer))
+                        .Throws(new OperationCanceledException());
+                    break;
                 case "invalid-response-without-fingerprint":
                     _answer["files"][1]["fileId"] = "f0";
                     lastFile.AcoustIdResults.Clear();

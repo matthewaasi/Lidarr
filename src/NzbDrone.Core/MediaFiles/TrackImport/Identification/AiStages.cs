@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NLog;
@@ -10,10 +11,13 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 {
     internal sealed class AiMappingException : Exception
     {
-        public AiMappingException(string message)
+        public AiMappingException(string message, bool invalidAssignment = false)
             : base(message)
         {
+            InvalidAssignment = invalidAssignment;
         }
+
+        public bool InvalidAssignment { get; }
     }
 
     // Work only on JSON until every stage succeeds. The caller applies one globally validated result.
@@ -25,6 +29,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
         private readonly List<JObject> _fileAssessments = new List<JObject>();
         private int _requests;
         private bool _fileDisagreement;
+        private bool _retriedInvalidAssignment;
         private string _selectedRelease;
         private double _selectionConfidence;
 
@@ -47,7 +52,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             return answer;
         }
 
-        private JObject Evaluate(JObject input, int depth)
+        private JObject Evaluate(JObject input, int depth, bool retryInvalidAssignment = false)
         {
             if (depth > 24)
             {
@@ -57,6 +62,14 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             var files = (JArray)input["files"];
             var candidates = (JArray)input["candidates"];
             var payload = AiMatcher.BuildRequest(input, _settings);
+            if (retryInvalidAssignment)
+            {
+                var systemMessage = payload["messages"][0];
+                systemMessage["content"] = (string)systemMessage["content"] +
+                    " The previous mapping had an inconsistent status and trackId. Re-evaluate the original evidence and return all files again. " +
+                    "Use match with a supplied trackId only if confident. If uncertain, use review with trackId set to JSON null.";
+            }
+
             var size = payload.ToString(Formatting.None).Length;
             var outputLimited = false;
             if (files.Count <= _settings.StageFileCount && size <= Math.Min(_settings.StageRequestCharacters, _settings.MaxRequestCharacters))
@@ -88,6 +101,21 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                         Validate(input, answer);
                         return answer;
                     }
+                }
+                catch (AiMappingException ex) when (ex.InvalidAssignment && !_retriedInvalidAssignment && _requests < 128)
+                {
+                    _retriedInvalidAssignment = true;
+                    _logger.Debug("Retrying AI stage with an invalid track assignment");
+                    try
+                    {
+                        return Evaluate(input, depth, retryInvalidAssignment: true);
+                    }
+                    catch (Exception retryError) when (retryError is InvalidDataException or HttpRequestException or OperationCanceledException or JsonReaderException)
+                    {
+                        _logger.Debug("AI assignment retry failed ({0}); retaining the original validation error", retryError.GetType().Name);
+                    }
+
+                    throw;
                 }
                 catch (AiContextException)
                 {
@@ -403,7 +431,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 if (track == null || (track.Type != JTokenType.String && track.Type != JTokenType.Null) ||
                     status is not ("match" or "review" or "no_match") || (status == "match") != (track.Type == JTokenType.String))
                 {
-                    throw new AiMappingException($"AI mapping has an invalid track assignment or match status for file {fileId}");
+                    throw new AiMappingException($"AI mapping has an invalid track assignment or match status for file {fileId}", invalidAssignment: true);
                 }
 
                 if (track.Type == JTokenType.Null)
