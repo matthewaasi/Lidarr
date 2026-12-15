@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.42
+# Features — 4.0.0.5292-ai.43
+
+- Optional recording-based automatic import when AI cannot identify the edition confidently. The fingerprint, title, and duration must agree for every file.
 
 - Downloads linked to a single album use the album recorded when Lidarr grabbed them, including when the download client reports a title that matches a different album.
 

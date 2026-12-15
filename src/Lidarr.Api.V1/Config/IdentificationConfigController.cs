@@ -19,6 +19,7 @@ namespace Lidarr.Api.V1.Config
         public string AiModel { get; set; }
         public string AiMode { get; set; }
         public int AiConfidencePercent { get; set; }
+        public bool? AiApproveRecordingMatches { get; set; }
     }
 
     [V1ApiController("config/identification")]
@@ -53,6 +54,7 @@ namespace Lidarr.Api.V1.Config
                 AiBaseUrl = string.IsNullOrWhiteSpace(model.AiBaseUrl) ? Environment.GetEnvironmentVariable("LIDARR_AI_BASE_URL") ?? string.Empty : model.AiBaseUrl,
                 AiModel = string.IsNullOrWhiteSpace(model.AiModel) ? Environment.GetEnvironmentVariable("LIDARR_AI_MODEL") ?? string.Empty : model.AiModel,
                 AiMode = string.IsNullOrWhiteSpace(model.AiMode) ? Environment.GetEnvironmentVariable("LIDARR_AI_MODE") ?? "Review" : model.AiMode,
+                AiApproveRecordingMatches = model.AiApproveRecordingMatches,
                 AiConfidencePercent = model.IsDefined("AiConfidencePercent") || !double.TryParse(confidence, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                     ? model.AiConfidencePercent : (int)Math.Round(value * 100)
             };

@@ -20,6 +20,7 @@ namespace NzbDrone.Core.Configuration
         string AiModel { get; set; }
         string AiMode { get; set; }
         int AiConfidencePercent { get; set; }
+        bool AiApproveRecordingMatches { get; set; }
         bool UniqueSinglesEnabled { get; set; }
         bool UniqueSinglesTitleDuration { get; set; }
         int UniqueSinglesToleranceMs { get; set; }

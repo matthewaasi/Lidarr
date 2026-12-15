@@ -143,6 +143,12 @@ namespace NzbDrone.Core.Configuration
             set => SetValue("AiConfidencePercent", value);
         }
 
+        public bool AiApproveRecordingMatches
+        {
+            get => GetValueBoolean("AiApproveRecordingMatches");
+            set => SetValue("AiApproveRecordingMatches", value);
+        }
+
         public bool UniqueSinglesEnabled
         {
             get => GetValueBoolean("UniqueSinglesEnabled", false);

@@ -224,7 +224,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
 
             if (matchingEngine != "Original" && !hybrid)
             {
-                _aiMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
+                IdentifyWithAi(localAlbumRelease, candidateReleases, allLocalTracks, fingerprinted, config.NewDownload);
                 return;
             }
 
@@ -232,6 +232,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             if (!fingerprinted && FingerprintingAllowed(config.NewDownload) && ShouldFingerprint(localAlbumRelease))
             {
                 _fingerprintingService.Lookup(localAlbumRelease.LocalTracks, 0.5);
+                fingerprinted = true;
                 if (idOverrides?.Album == null && idOverrides?.AlbumRelease == null)
                 {
                     var dbCandidates = _candidateService.GetDbCandidatesFromFingerprint(localAlbumRelease, idOverrides, config.IncludeExisting);
@@ -251,7 +252,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 if (!config.UseCachedIdentificationOnly)
                 {
                     _logger.Info("Native identification did not pass; trying the AI server for the whole release");
-                    _aiMatcher.Identify(localAlbumRelease, candidateReleases, allLocalTracks);
+                    IdentifyWithAi(localAlbumRelease, candidateReleases, allLocalTracks, fingerprinted, config.NewDownload);
                 }
 
                 return;
@@ -262,6 +263,16 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             _logger.Debug($"Best release found in {watch.ElapsedMilliseconds}ms");
 
             _logger.Debug($"IdentifyRelease done in {watch.ElapsedMilliseconds}ms");
+        }
+
+        private void IdentifyWithAi(LocalAlbumRelease localRelease, List<CandidateAlbumRelease> candidates, List<LocalTrack> existingTracks, bool fingerprinted, bool newDownload)
+        {
+            if (_configService.AiApproveRecordingMatches && !fingerprinted && FingerprintingAllowed(newDownload))
+            {
+                _fingerprintingService.Lookup(localRelease.LocalTracks, 0.5);
+            }
+
+            _aiMatcher.Identify(localRelease, candidates, existingTracks);
         }
 
         public void PopulateTracks(List<CandidateAlbumRelease> candidateReleases)

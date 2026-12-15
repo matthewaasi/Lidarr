@@ -276,13 +276,37 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
             // Validate everything before mutating the release. An invalid last row must invalidate the batch.
             if (candidate == null || albumConfidence < settings.MinimumConfidence)
             {
-                Review(localRelease, "Release requires review: " + albumReason, settings.Model, descriptions);
-                foreach (var pair in results.Where(p => p.Value.Status == "no_match"))
+                var recordingMatch = settings.Automatic && settings.ApproveRecordingMatches &&
+                                     localRelease.LocalTracks.All(file => results.TryGetValue(file, out var result) && result.Status != "no_match")
+                    ? FindRecordingMatch(localRelease.LocalTracks, candidates)
+                    : null;
+
+                if (recordingMatch == null)
                 {
-                    pair.Key.AiMatch = pair.Value;
+                    Review(localRelease, "Release requires review: " + albumReason, settings.Model, descriptions);
+                    foreach (var pair in results.Where(p => p.Value.Status == "no_match"))
+                    {
+                        pair.Key.AiMatch = pair.Value;
+                    }
+
+                    return;
                 }
 
-                return;
+                (candidate, mapping) = recordingMatch.Value;
+                files = localRelease.LocalTracks;
+                candidateIndex = candidates.IndexOf(candidate);
+                candidateId = "c" + candidateIndex;
+                albumReason = "Approved by matching audio fingerprints, titles and durations despite uncertain AI release identification";
+                foreach (var (file, match) in mapping.Mapping)
+                {
+                    var result = results[file];
+                    result.Accepted = true;
+                    result.Proposed = true;
+                    result.Status = "match";
+                    result.Reason = albumReason;
+                    result.CandidateId = candidateId;
+                    result.TrackId = $"c{candidateIndex}t{candidate.AlbumRelease.Tracks.Value.IndexOf(match.Item1)}";
+                }
             }
 
             var allowedPaths = new HashSet<string>(localRelease.LocalTracks.Select(f => f.Path)
@@ -307,12 +331,89 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 CandidateId = candidateId,
                 Candidates = descriptions
             };
-            foreach (var pair in results)
+            foreach (var file in files)
             {
-                pair.Key.AiMatch = pair.Value;
+                file.AiMatch = results[file];
             }
 
             localRelease.PopulateMatch();
+        }
+
+        private static (CandidateAlbumRelease Candidate, TrackMapping Mapping)? FindRecordingMatch(
+            List<LocalTrack> files, List<CandidateAlbumRelease> candidates)
+        {
+            if (files.Count == 0 || files.Any(file => file.AcoustIdResults?.Count is not > 0 ||
+                string.IsNullOrWhiteSpace(file.FileTrackInfo?.Title) || file.FileTrackInfo.Duration <= TimeSpan.Zero))
+            {
+                return null;
+            }
+
+            var matches = new List<(CandidateAlbumRelease Candidate, TrackMapping Mapping)>();
+            foreach (var candidate in candidates)
+            {
+                var mapping = new TrackMapping();
+                var usedTracks = new HashSet<Track>();
+                foreach (var file in files)
+                {
+                    var tracks = candidate.AlbumRelease.Tracks.Value.Where(track => MatchesRecording(file, track)).Take(2).ToList();
+                    if (tracks.Count != 1 || !usedTracks.Add(tracks[0]))
+                    {
+                        break;
+                    }
+
+                    mapping.Mapping.Add(file, Tuple.Create(tracks[0], new Distance()));
+                }
+
+                if (mapping.Mapping.Count == files.Count)
+                {
+                    matches.Add((candidate, mapping));
+                }
+            }
+
+            if (matches.Count == 1)
+            {
+                return matches[0];
+            }
+
+            var monitored = matches.Where(match => match.Candidate.AlbumRelease.Monitored).ToList();
+            if (monitored.Count != 1)
+            {
+                return null;
+            }
+
+            var selected = monitored[0];
+            var album = selected.Candidate.AlbumRelease.Album.Value;
+            if (matches.Any(match => !SameAlbum(album, match.Candidate.AlbumRelease.Album.Value) ||
+                files.Any(file => !string.Equals(
+                    selected.Mapping.Mapping[file].Item1.ForeignRecordingId,
+                    match.Mapping.Mapping[file].Item1.ForeignRecordingId,
+                    StringComparison.OrdinalIgnoreCase))))
+            {
+                return null;
+            }
+
+            return selected;
+        }
+
+        private static bool SameAlbum(Album first, Album second)
+        {
+            if (first.Id > 0 && second.Id > 0)
+            {
+                return first.Id == second.Id;
+            }
+
+            return !string.IsNullOrWhiteSpace(first.ForeignAlbumId) &&
+                string.Equals(first.ForeignAlbumId, second.ForeignAlbumId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool MatchesRecording(LocalTrack file, Track track)
+        {
+            const int durationToleranceMs = 2000;
+            var info = file.FileTrackInfo;
+            return !string.IsNullOrWhiteSpace(track.ForeignRecordingId) &&
+                file.AcoustIdResults.Contains(track.ForeignRecordingId, StringComparer.OrdinalIgnoreCase) &&
+                string.Equals(info.Title.Trim(), track.Title?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                track.Duration > 0 && Math.Abs(info.Duration.TotalMilliseconds - track.Duration) <= durationToleranceMs;
         }
 
         private static void Review(LocalAlbumRelease release, string reason, string model, List<string> candidates, bool isError = false)

@@ -17,6 +17,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
         public string ReasoningEffort { get; set; } = "none";
         public int MaxOutputTokens { get; set; } = 4096;
         public bool Automatic { get; set; }
+        public bool ApproveRecordingMatches { get; set; }
         public int TimeoutSeconds { get; set; } = 180;
         public double MinimumConfidence { get; set; } = 0.95;
         public int MaxRequestCharacters { get; set; } = 180000;
@@ -78,6 +79,7 @@ namespace NzbDrone.Core.MediaFiles.TrackImport.Identification
                 ReasoningEffort = Environment.GetEnvironmentVariable("LIDARR_AI_REASONING_EFFORT") ?? "none",
                 MaxOutputTokens = ParseInt("LIDARR_AI_MAX_OUTPUT_TOKENS", 4096),
                 Automatic = mode.Equals("Automatic", StringComparison.OrdinalIgnoreCase),
+                ApproveRecordingMatches = _config.AiApproveRecordingMatches,
                 TimeoutSeconds = ParseInt("LIDARR_AI_TIMEOUT_SECONDS", 180),
                 MinimumConfidence = ParseDouble("LIDARR_AI_MIN_CONFIDENCE", 0.95),
                 MaxRequestCharacters = ParseInt("LIDARR_AI_MAX_REQUEST_CHARACTERS", 180000),

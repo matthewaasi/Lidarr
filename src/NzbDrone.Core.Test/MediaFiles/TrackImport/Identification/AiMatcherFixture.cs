@@ -658,6 +658,89 @@ namespace NzbDrone.Core.Test.MediaFiles.TrackImport.Identification
             Assert.That(_local.LocalTracks.All(f => !f.AiMatch.Accepted && !f.Tracks.Any()), Is.True);
         }
 
+        [TestCase("unselected", true)]
+        [TestCase("low-confidence", true)]
+        [TestCase("monitored-edition", true)]
+        [TestCase("different-album", false)]
+        [TestCase("fingerprint", false)]
+        [TestCase("title", false)]
+        [TestCase("duration", false)]
+        [TestCase("review-mode", false)]
+        [TestCase("no-match", false)]
+        [TestCase("invalid-response", false)]
+        public void recording_fallback_requires_verified_evidence_and_an_unambiguous_album(string scenario, bool accepted)
+        {
+            _settings.ApproveRecordingMatches = true;
+            _answer["confidence"] = 0.5;
+            var original = _candidates[0].AlbumRelease;
+            var tracks = original.Tracks.Value;
+            for (var i = 0; i < tracks.Count; i++)
+            {
+                tracks[i].ForeignRecordingId = Guid.NewGuid().ToString();
+                var file = _local.LocalTracks[i];
+                file.AcoustIdResults = new List<string> { tracks[i].ForeignRecordingId };
+                file.FileTrackInfo.Title = tracks[i].Title;
+                file.FileTrackInfo.Duration = TimeSpan.FromMilliseconds(tracks[i].Duration);
+            }
+
+            if (scenario != "low-confidence")
+            {
+                _answer["candidateId"] = JValue.CreateNull();
+                foreach (var row in _answer["files"])
+                {
+                    row["trackId"] = JValue.CreateNull();
+                    row["status"] = "review";
+                }
+            }
+
+            var expectedRelease = original;
+            if (scenario is "monitored-edition" or "different-album")
+            {
+                var other = new AlbumRelease
+                {
+                    Id = 21,
+                    Album = scenario == "monitored-edition" ? original.Album.Value : new Album { Id = 11 },
+                    Monitored = true,
+                    Title = "Other edition",
+                    Tracks = tracks.Select(track => new Track
+                    {
+                        Id = track.Id + 10,
+                        Title = track.Title,
+                        ForeignRecordingId = track.ForeignRecordingId,
+                        Duration = track.Duration
+                    }).ToList()
+                };
+                _candidates.Add(new CandidateAlbumRelease(other));
+                expectedRelease = other;
+            }
+
+            var lastFile = _local.LocalTracks[1];
+            switch (scenario)
+            {
+                case "fingerprint": lastFile.AcoustIdResults.Clear(); break;
+                case "title": lastFile.FileTrackInfo.Title += " (Live)"; break;
+                case "duration": lastFile.FileTrackInfo.Duration += TimeSpan.FromMilliseconds(2001); break;
+                case "review-mode": _settings.Automatic = false; break;
+                case "no-match": _answer["files"][1]["status"] = "no_match"; break;
+                case "invalid-response": _answer["files"][1]["fileId"] = "f0"; break;
+            }
+
+            Identify();
+
+            Assert.That(_local.AlbumRelease, Is.SameAs(accepted ? expectedRelease : null));
+            Assert.That(_local.LocalTracks.All(file => file.AiMatch.Accepted == accepted), Is.True);
+            if (accepted)
+            {
+                Assert.That(lastFile.Tracks.Single(), Is.SameAs(expectedRelease.Tracks.Value[1]));
+                Assert.That(lastFile.AiMatch.Reason, Does.Contain("audio fingerprints"));
+                var spec = new NoMissingOrUnmatchedTracksSpecification(LogManager.GetLogger("test"));
+                _local.NewDownload = true;
+                Assert.That(spec.IsSatisfiedBy(_local, null).Accepted, Is.True);
+                _local.TrackMapping.MBExtra.Add(new Track { Title = "Missing bonus track" });
+                Assert.That(spec.IsSatisfiedBy(_local, null).Accepted, Is.False);
+            }
+        }
+
         [Test]
         public void low_confidence_release_should_require_review()
         {

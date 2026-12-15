@@ -2,7 +2,7 @@ name: Lidarr Docker release
 
 on:
   push:
-    branches: ['release/4.0-ai.42']
+    branches: ['release/4.0-ai.43']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: 4.0.0.5292-ai.42
+      VERSION: 4.0.0.5292-ai.43
     steps:
       - uses: actions/checkout@v4
       - name: Build and smoke-test the Linux amd64 image
@@ -31,6 +31,7 @@ jobs:
               curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/artistfilemaintenance | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
               curl -fsS -H "X-Api-Key: $api_key" 'http://127.0.0.1:8686/api/v1/libraryaudit/export?status=all&kind=all' \
                 | python3 -c 'import csv, io, sys; rows = list(csv.reader(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"))); assert len(rows) == 1 and rows[0][:3] == ["Finding ID", "Type", "Status"]'
+              curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/config/identification | python3 -c 'import json, sys; assert json.load(sys.stdin)["aiApproveRecordingMatches"] is False'
               docker exec --user abc --workdir /app/lidarr/bin lidarr-smoke /app/lidarr/bin/fpcalc -version
               exit 0
             fi
@@ -38,9 +39,9 @@ jobs:
           done
           docker logs lidarr-smoke
           exit 1
-      - name: Test an SQLite upgrade from ai.41
+      - name: Test an SQLite upgrade from ai.42
         run: |
-          old_version=4.0.0.5292-ai.41
+          old_version=4.0.0.5292-ai.42
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$old_version/lidarr-ai-$old_version-amd64.tar.gz" | docker load
           docker volume create lidarr-upgrade
           trap 'docker rm -f lidarr-upgrade-test >/dev/null 2>&1 || true; docker volume rm lidarr-upgrade >/dev/null' EXIT
@@ -82,7 +83,7 @@ jobs:
           else
             gh release create "v$VERSION" "$archive" \
               --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
-              --notes-file docs/releases/ai.42.md
+              --notes-file docs/releases/ai.43.md
           fi
       - name: Publish image to GHCR
         env:
