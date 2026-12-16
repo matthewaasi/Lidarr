@@ -10986,6 +10986,11 @@
           "writeAudioTags": {
             "$ref": "#/components/schemas/WriteAudioTagsType"
           },
+          "retagWorkers": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "scrubAudioTags": {
             "type": "boolean"
           },

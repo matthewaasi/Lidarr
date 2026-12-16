@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.46
+# Features — 4.0.0.5292-ai.47
+
+- Artist retag previews and manual retagging support 1–8 workers under Settings → Metadata, with 2 by default.
 
 - Optional recording-based automatic import when AI cannot identify the edition confidently or returns an invalid track mapping. The fingerprint, title, and duration must agree for every file.
 

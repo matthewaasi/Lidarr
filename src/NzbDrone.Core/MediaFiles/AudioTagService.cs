@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Instrumentation.Extensions;
@@ -27,8 +30,9 @@ namespace NzbDrone.Core.MediaFiles
         void RemoveMusicBrainzTags(IEnumerable<Track> tracks);
         void RemoveMusicBrainzTags(TrackFile trackfile);
         List<RetagTrackFilePreview> GetRetagPreviewsByArtist(int artistId);
-        List<RetagTrackFilePreview> GetRetagPreviewsForFiles(List<TrackFile> files, Action<string> skip);
+        List<RetagTrackFilePreview> GetRetagPreviewsForFiles(List<TrackFile> files, Action<string> skip, CancellationToken cancellationToken = default);
         List<RetagTrackFilePreview> GetRetagPreviewsByAlbum(int artistId);
+        void RetagFiles(int artistId, List<int> fileIds, CancellationToken cancellationToken);
     }
 
     public class AudioTagService : IAudioTagService,
@@ -43,6 +47,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMapCoversToLocal _mediaCoverService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
+        private readonly object _tagWriteCompletion = new();
 
         public AudioTagService(IConfigService configService,
                                IMediaFileService mediaFileService,
@@ -252,9 +257,10 @@ namespace NzbDrone.Core.MediaFiles
             var path = trackfile.Path;
             var oldTags = ReadAudioTag(path);
             var newTags = GetTrackMetadata(trackfile);
+            var scrubAudioTags = _configService.ScrubAudioTags;
 
             // We don't overwrite image when new image is null
-            if (newTags.ImageFile == null && !_configService.ScrubAudioTags)
+            if (newTags.ImageFile == null && !scrubAudioTags)
             {
                 newTags.ImageSize = oldTags.ImageSize;
             }
@@ -269,7 +275,7 @@ namespace NzbDrone.Core.MediaFiles
 
             _rootFolderWatchingService.ReportFileSystemChangeBeginning(path);
 
-            if (_configService.ScrubAudioTags)
+            if (scrubAudioTags)
             {
                 _logger.Debug($"Scrubbing tags for {trackfile}");
                 RemoveAllTags(path);
@@ -279,9 +285,12 @@ namespace NzbDrone.Core.MediaFiles
 
             newTags.Write(path);
 
-            UpdateTrackfileSizeAndModified(trackfile, path);
-
-            _eventAggregator.PublishEvent(new TrackFileRetaggedEvent(trackfile.Artist.Value, trackfile, diff, _configService.ScrubAudioTags));
+            // Repository updates and synchronous notification handlers run one at a time.
+            lock (_tagWriteCompletion)
+            {
+                UpdateTrackfileSizeAndModified(trackfile, path);
+                _eventAggregator.PublishEvent(new TrackFileRetaggedEvent(trackfile.Artist.Value, trackfile, diff, scrubAudioTags));
+            }
         }
 
         public void SyncTags(List<Track> tracks)
@@ -372,120 +381,189 @@ namespace NzbDrone.Core.MediaFiles
         {
             var files = _mediaFileService.GetFilesByArtist(artistId);
 
-            return GetPreviews(files).ToList();
+            return GetRetagPreviewsForFiles(OrderPreviewFiles(files).ToList(), null);
         }
 
         public List<RetagTrackFilePreview> GetRetagPreviewsByAlbum(int albumId)
         {
             var files = _mediaFileService.GetFilesByAlbum(albumId);
 
-            return GetPreviews(files).ToList();
+            return OrderPreviewFiles(files).Select(file => CompareTags(file, out _)).Where(preview => preview != null).ToList();
         }
 
-        public List<RetagTrackFilePreview> GetRetagPreviewsForFiles(List<TrackFile> files, Action<string> skip)
+        public List<RetagTrackFilePreview> GetRetagPreviewsForFiles(List<TrackFile> files, Action<string> skip, CancellationToken cancellationToken = default)
         {
-            var previews = new List<RetagTrackFilePreview>();
-            foreach (var file in files)
+            var previews = new RetagTrackFilePreview[files.Count];
+            var skipped = new bool[files.Count];
+
+            Parallel.For(0, files.Count, GetRetagOptions(cancellationToken), index =>
             {
+                var file = files[index];
                 try
                 {
-                    previews.AddRange(GetPreviews(new List<TrackFile> { file }, skip));
+                    previews[index] = CompareTags(file, out skipped[index]);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (skip != null)
                 {
                     _logger.Warn(ex, "Unable to preview tags for {0}", file.Path);
-                    skip($"{file.Path} (unable to compare tags)");
+                    skipped[index] = true;
+                }
+            });
+
+            // The review key includes the order of both lists.
+            for (var index = 0; index < files.Count; index++)
+            {
+                if (skipped[index])
+                {
+                    skip?.Invoke($"{files[index].Path} (unable to compare tags)");
                 }
             }
 
-            return previews;
+            return previews.Where(preview => preview != null).ToList();
         }
 
-        private IEnumerable<RetagTrackFilePreview> GetPreviews(List<TrackFile> files, Action<string> skip = null)
+        private static IOrderedEnumerable<TrackFile> OrderPreviewFiles(List<TrackFile> files)
         {
-            foreach (var f in files.OrderBy(x => x.Album.Value.Title)
-                     .ThenBy(x => x.Tracks.Value.FirstOrDefault()?.MediumNumber)
-                     .ThenBy(x => x.Tracks.Value.FirstOrDefault()?.AbsoluteTrackNumber))
+            return files.OrderBy(x => x.Album.Value.Title)
+                .ThenBy(x => x.Tracks.Value.FirstOrDefault()?.MediumNumber)
+                .ThenBy(x => x.Tracks.Value.FirstOrDefault()?.AbsoluteTrackNumber);
+        }
+
+        private RetagTrackFilePreview CompareTags(TrackFile file, out bool skipped)
+        {
+            skipped = false;
+
+            if (!file.Tracks.Value.Any())
             {
-                var file = f;
+                _logger.Warn($"File {file} is not linked to any tracks");
+                return null;
+            }
 
-                if (!f.Tracks.Value.Any())
+            if (file.Tracks.Value.Count > 1)
+            {
+                _logger.Debug($"File {file} is linked to multiple tracks. Not writing tags.");
+                return null;
+            }
+
+            var oldTags = ReadAudioTag(file.Path);
+            var newTags = GetTrackMetadata(file);
+
+            if (!oldTags.IsValid || !newTags.IsValid)
+            {
+                skipped = true;
+                return null;
+            }
+
+            // We don't overwrite image when new image is null
+            if (newTags.ImageFile == null && !_configService.ScrubAudioTags)
+            {
+                newTags.ImageSize = oldTags.ImageSize;
+            }
+
+            var diff = oldTags.Diff(newTags);
+            return diff.Count == 0 ? null : new RetagTrackFilePreview
+            {
+                ArtistId = file.Artist.Value.Id,
+                AlbumId = file.Album.Value.Id,
+                TrackNumbers = file.Tracks.Value.Select(e => e.AbsoluteTrackNumber).ToList(),
+                TrackFileId = file.Id,
+                Path = file.Path,
+                Changes = diff
+            };
+        }
+
+        private ParallelOptions GetRetagOptions(CancellationToken cancellationToken)
+        {
+            return new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Clamp(_configService.RetagWorkers, 1, ConfigService.MaxRetagWorkers),
+                CancellationToken = cancellationToken
+            };
+        }
+
+        private long? GetRetagFileSize(string path)
+        {
+            try
+            {
+                using var stream = _diskProvider.OpenReadStream(path);
+                return stream.Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.Debug(ex, "Unable to read the size of {0} for parallel retagging", path);
+                return null;
+            }
+        }
+
+        private void RetagTrackFiles(List<TrackFile> files, CancellationToken cancellationToken)
+        {
+            var options = GetRetagOptions(cancellationToken);
+
+            void RetagGroup(IEnumerable<TrackFile> group)
+            {
+                foreach (var file in group)
                 {
-                    _logger.Warn($"File {f} is not linked to any tracks");
-                    continue;
-                }
-
-                if (f.Tracks.Value.Count > 1)
-                {
-                    _logger.Debug($"File {f} is linked to multiple tracks. Not writing tags.");
-                    continue;
-                }
-
-                var oldTags = ReadAudioTag(f.Path);
-                var newTags = GetTrackMetadata(f);
-
-                if (!oldTags.IsValid || !newTags.IsValid)
-                {
-                    skip?.Invoke($"{f.Path} (unable to compare tags)");
-                    continue;
-                }
-
-                // We don't overwrite image when new image is null
-                if (newTags.ImageFile == null && !_configService.ScrubAudioTags)
-                {
-                    newTags.ImageSize = oldTags.ImageSize;
-                }
-
-                var diff = oldTags.Diff(newTags);
-
-                if (diff.Any())
-                {
-                    yield return new RetagTrackFilePreview
-                    {
-                        ArtistId = file.Artist.Value.Id,
-                        AlbumId = file.Album.Value.Id,
-                        TrackNumbers = file.Tracks.Value.Select(e => e.AbsoluteTrackNumber).ToList(),
-                        TrackFileId = file.Id,
-                        Path = file.Path,
-                        Changes = diff
-                    };
+                    // Once a file starts, finish writing its tags and updating its record.
+                    cancellationToken.ThrowIfCancellationRequested();
+                    WriteTags(file, false, force: true);
                 }
             }
+
+            if (options.MaxDegreeOfParallelism == 1 || files.Count < 2)
+            {
+                RetagGroup(files);
+            }
+            else
+            {
+                // Snapshot lengths before writing. Paths to the same file, including hard
+                // links, have the same length and must be processed by the same worker.
+                var groups = files.ToLookup(file =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return GetRetagFileSize(file.Path);
+                });
+
+                if (groups.Contains(null) || groups.Count == 1)
+                {
+                    RetagGroup(files);
+                }
+                else
+                {
+                    Parallel.ForEach(groups, options, RetagGroup);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        public void RetagFiles(int artistId, List<int> fileIds, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var artist = _artistService.GetArtist(artistId);
+            var trackFiles = _mediaFileService.Get(fileIds);
+
+            _logger.ProgressInfo("Re-tagging {0} files for {1}", trackFiles.Count, artist.Name);
+            RetagTrackFiles(trackFiles, cancellationToken);
+            _logger.ProgressInfo("Selected track files re-tagged for {0}", artist.Name);
         }
 
         public void Execute(RetagFilesCommand message)
         {
-            var artist = _artistService.GetArtist(message.ArtistId);
-            var trackFiles = _mediaFileService.Get(message.Files);
-
-            _logger.ProgressInfo("Re-tagging {0} files for {1}", trackFiles.Count, artist.Name);
-            foreach (var file in trackFiles)
-            {
-                // Only cancel between files so a file is never left half-written
-                message.CancellationToken.ThrowIfCancellationRequested();
-                WriteTags(file, false, force: true);
-            }
-
-            _logger.ProgressInfo("Selected track files re-tagged for {0}", artist.Name);
+            RetagFiles(message.ArtistId, message.Files, message.CancellationToken);
         }
 
         public void Execute(RetagArtistCommand message)
         {
             _logger.Debug("Re-tagging all files for selected artists");
-            var artistToRename = _artistService.GetArtists(message.ArtistIds);
+            var artists = _artistService.GetArtists(message.ArtistIds);
 
-            foreach (var artist in artistToRename)
+            foreach (var artist in artists)
             {
-                // Only cancel between files so a file is never left half-written
                 message.CancellationToken.ThrowIfCancellationRequested();
 
                 var trackFiles = _mediaFileService.GetFilesByArtist(artist.Id);
                 _logger.ProgressInfo("Re-tagging all files in artist: {0}", artist.Name);
-                foreach (var file in trackFiles)
-                {
-                    message.CancellationToken.ThrowIfCancellationRequested();
-                    WriteTags(file, false, force: true);
-                }
+                RetagTrackFiles(trackFiles, message.CancellationToken);
 
                 _logger.ProgressInfo("All track files re-tagged for {0}", artist.Name);
             }

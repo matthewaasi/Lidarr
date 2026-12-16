@@ -92,6 +92,21 @@ function MetadataProvider(props) {
                 />
               </FormGroup>
 
+              <FormGroup>
+                <FormLabel>
+                  {translate('RetagWorkers')}
+                </FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.NUMBER}
+                  name="retagWorkers"
+                  min={1}
+                  max={8}
+                  helpText={translate('RetagWorkersHelpText')}
+                  onChange={onInputChange}
+                  {...settings.retagWorkers}
+                />
+              </FormGroup>
             </FieldSet>
           </Form>
       }

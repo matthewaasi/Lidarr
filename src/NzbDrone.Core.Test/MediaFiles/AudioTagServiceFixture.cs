@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using FizzWare.NBuilder;
 using FluentAssertions;
 using Moq;
@@ -468,8 +469,115 @@ namespace NzbDrone.Core.Test.MediaFiles.AudioTagServiceFixture
         }
 
         [Test]
+        public void retag_artist_should_write_distinct_files_concurrently()
+        {
+            Mocker.GetMock<IConfigService>()
+                .Setup(x => x.RetagWorkers)
+                .Returns(2);
+
+            var artist = Builder<Artist>.CreateNew().Build();
+            Mocker.GetMock<IArtistService>()
+                .Setup(x => x.GetArtists(It.IsAny<List<int>>()))
+                .Returns(new List<Artist> { artist });
+
+            GivenFileCopy("nin.mp3");
+            var firstFile = GivenPopulatedTrackfile(0);
+            firstFile.Path = _copiedFile;
+
+            var secondPath = Path.Combine(_testdir, $"temp_{Path.GetRandomFileName()}.flac");
+            File.Copy(Path.Combine(_testdir, "nin.flac"), secondPath);
+
+            try
+            {
+                var secondFile = GivenPopulatedTrackfile(0);
+                secondFile.Id = firstFile.Id + 1;
+                secondFile.Path = secondPath;
+
+                Mocker.GetMock<IMediaFileService>()
+                    .Setup(x => x.GetFilesByArtist(artist.Id))
+                    .Returns(new List<TrackFile> { firstFile, secondFile });
+
+                using var writesStarted = new Barrier(2);
+                Mocker.GetMock<IRootFolderWatchingService>()
+                    .Setup(x => x.ReportFileSystemChangeBeginning(It.IsAny<string[]>()))
+                    .Callback(() =>
+                    {
+                        if (!writesStarted.SignalAndWait(TimeSpan.FromSeconds(10)))
+                        {
+                            throw new TimeoutException("Two tag writes did not start concurrently");
+                        }
+                    });
+
+                Subject.Execute(new RetagArtistCommand { ArtistIds = new List<int> { artist.Id } });
+
+                Mocker.GetMock<IMediaFileService>().Verify(x => x.Update(firstFile), Times.Once());
+                Mocker.GetMock<IMediaFileService>().Verify(x => x.Update(secondFile), Times.Once());
+                Mocker.GetMock<IEventAggregator>()
+                    .Verify(x => x.PublishEvent(It.IsAny<TrackFileRetaggedEvent>()), Times.Exactly(2));
+            }
+            finally
+            {
+                File.Delete(secondPath);
+            }
+        }
+
+        [Test]
+        public void retag_files_should_write_hard_linked_paths_sequentially()
+        {
+            Mocker.GetMock<IConfigService>()
+                .Setup(x => x.RetagWorkers)
+                .Returns(2);
+
+            var artist = Builder<Artist>.CreateNew().Build();
+            Mocker.GetMock<IArtistService>().Setup(x => x.GetArtist(artist.Id)).Returns(artist);
+
+            GivenFileCopy("nin.mp3");
+            var linkedPath = Path.Combine(_testdir, $"temp_{Path.GetRandomFileName()}.mp3");
+            if (!_diskProvider.TryCreateHardLink(_copiedFile, linkedPath))
+            {
+                Assert.Ignore("The test filesystem does not support hard links");
+            }
+
+            try
+            {
+                var firstFile = GivenPopulatedTrackfile(0);
+                firstFile.Path = _copiedFile;
+                var secondFile = GivenPopulatedTrackfile(0);
+                secondFile.Id = firstFile.Id + 1;
+                secondFile.Path = linkedPath;
+                secondFile.Tracks.Value[0].Title = "Second title";
+
+                var ids = new List<int> { firstFile.Id, secondFile.Id };
+                Mocker.GetMock<IMediaFileService>()
+                    .Setup(x => x.Get(ids))
+                    .Returns(new List<TrackFile> { firstFile, secondFile });
+
+                var completed = new List<int>();
+                Mocker.GetMock<IEventAggregator>()
+                    .Setup(x => x.PublishEvent(It.IsAny<TrackFileRetaggedEvent>()))
+                    .Callback<TrackFileRetaggedEvent>(x => completed.Add(x.TrackFile.Id));
+                Mocker.GetMock<IRootFolderWatchingService>()
+                    .Setup(x => x.ReportFileSystemChangeBeginning(new[] { linkedPath }))
+                    .Callback(() => completed.Should().Equal(firstFile.Id));
+
+                Subject.Execute(new RetagFilesCommand(artist.Id, ids));
+
+                completed.Should().Equal(ids);
+                Subject.ReadAudioTag(_copiedFile).Title.Should().Be("Second title");
+            }
+            finally
+            {
+                File.Delete(linkedPath);
+            }
+        }
+
+        [Test]
         public void retag_artist_should_stop_cleanly_when_cancellation_is_requested()
         {
+            Mocker.GetMock<IConfigService>()
+                .Setup(x => x.RetagWorkers)
+                .Returns(1);
+
             Mocker.GetMock<IConfigService>()
                 .Setup(x => x.ScrubAudioTags)
                 .Returns(true);

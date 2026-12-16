@@ -1105,6 +1105,8 @@
   "Result": "Result",
   "Retag": "Retag",
   "RetagSelectedArtists": "Retag Selected Artists",
+  "RetagWorkers": "Retag Workers",
+  "RetagWorkersHelpText": "Maximum files processed at once during a retag preview or manual retag. Set to 1 to process files sequentially.",
   "Retagged": "Retagged",
   "Retention": "Retention",
   "RetentionHelpText": "Usenet only: Set to zero to set for unlimited retention",

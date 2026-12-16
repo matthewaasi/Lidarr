@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Instrumentation.Extensions;
@@ -47,7 +48,6 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IRenameTrackFileService _rename;
         private readonly IAudioTagService _retag;
         private readonly IExecute<RenameFilesCommand> _renameFiles;
-        private readonly IExecute<RetagFilesCommand> _retagFiles;
         private readonly IArtistFileStatusService _status;
         private readonly IMediaFileService _media;
         private readonly IArtistService _artists;
@@ -57,7 +57,6 @@ namespace NzbDrone.Core.MediaFiles
         public ArtistFileMaintenanceService(IRenameTrackFileService rename,
                                             IAudioTagService retag,
                                             IExecute<RenameFilesCommand> renameFiles,
-                                            IExecute<RetagFilesCommand> retagFiles,
                                             IArtistFileStatusService status,
                                             IMediaFileService media,
                                             IArtistService artists,
@@ -67,7 +66,6 @@ namespace NzbDrone.Core.MediaFiles
             _rename = rename;
             _retag = retag;
             _renameFiles = renameFiles;
-            _retagFiles = retagFiles;
             _status = status;
             _media = media;
             _artists = artists;
@@ -77,6 +75,12 @@ namespace NzbDrone.Core.MediaFiles
 
         public ArtistFilePreview Preview(int artistId, ArtistFileOperation operation, bool record = true)
         {
+            return Preview(artistId, operation, record, CancellationToken.None);
+        }
+
+        private ArtistFilePreview Preview(int artistId, ArtistFileOperation operation, bool record, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             _artists.GetArtist(artistId);
             var settings = _status.GetSettings(operation);
             var preview = new ArtistFilePreview();
@@ -110,7 +114,7 @@ namespace NzbDrone.Core.MediaFiles
                 }
                 else
                 {
-                    preview.Retags = _retag.GetRetagPreviewsForFiles(files.Where(x => !blockedIds.Contains(x.Id)).ToList(), preview.Skipped.Add);
+                    preview.Retags = _retag.GetRetagPreviewsForFiles(files.Where(x => !blockedIds.Contains(x.Id)).ToList(), preview.Skipped.Add, cancellationToken);
                 }
 
                 var evidence = STJson.ToJson(new
@@ -123,7 +127,7 @@ namespace NzbDrone.Core.MediaFiles
                 });
                 preview.Key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 _logger.Warn(ex, "Unable to preview {0} for artist {1}", operation, artistId);
                 preview = new ArtistFilePreview { Skipped = new List<string> { "Preview failed. See the Lidarr log for details." } };
@@ -190,6 +194,7 @@ namespace NzbDrone.Core.MediaFiles
                 throw new InvalidOperationException("Invalid artist file operation");
             }
 
+            var retagCancellationToken = message.Operation == ArtistFileOperation.Retag ? message.CancellationToken : CancellationToken.None;
             var incomplete = 0;
             var processed = 0;
             foreach (var (artistId, key) in message.Reviews)
@@ -200,7 +205,7 @@ namespace NzbDrone.Core.MediaFiles
 
                 try
                 {
-                    var preview = Preview(artistId, message.Operation, false);
+                    var preview = Preview(artistId, message.Operation, false, retagCancellationToken);
                     var ids = preview.FileIds.ToList();
                     if (string.IsNullOrEmpty(key) || preview.Key != key || ids.Count == 0)
                     {
@@ -229,10 +234,10 @@ namespace NzbDrone.Core.MediaFiles
                     }
                     else
                     {
-                        _retagFiles.Execute(new RetagFilesCommand(artistId, ids));
+                        _retag.RetagFiles(artistId, ids, message.CancellationToken);
                     }
 
-                    var verified = Preview(artistId, message.Operation, false);
+                    var verified = Preview(artistId, message.Operation, false, retagCancellationToken);
                     var pending = verified.FileIds.Count();
                     var failed = verified.Skipped.Count > 0 || verified.FileIds.Intersect(ids).Any() ||
                         settings != _status.GetSettings(message.Operation);
@@ -242,7 +247,7 @@ namespace NzbDrone.Core.MediaFiles
                         ++incomplete;
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException || !retagCancellationToken.IsCancellationRequested)
                 {
                     ++incomplete;
                     _logger.Warn(ex, "Unable to apply {0} for artist {1}", message.Operation, artistId);

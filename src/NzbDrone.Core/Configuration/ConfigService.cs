@@ -21,6 +21,8 @@ namespace NzbDrone.Core.Configuration
 
     public class ConfigService : IConfigService
     {
+        public const int MaxRetagWorkers = 8;
+
         private readonly IConfigRepository _repository;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
@@ -392,6 +394,12 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueEnum("WriteAudioTags", WriteAudioTagsType.No); }
 
             set { SetValue("WriteAudioTags", value); }
+        }
+
+        public int RetagWorkers
+        {
+            get => GetValueInt("RetagWorkers", 2);
+            set => SetValue("RetagWorkers", value);
         }
 
         public bool ScrubAudioTags

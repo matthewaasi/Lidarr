@@ -13,6 +13,9 @@ namespace Lidarr.Api.V1.Config
             : base(configService)
         {
             SharedValidator.RuleFor(c => c.MetadataSource).IsValidUrl().When(c => !c.MetadataSource.IsNullOrWhiteSpace());
+            SharedValidator.RuleFor(c => c.RetagWorkers)
+                .Must(workers => workers is null or >= 1 and <= ConfigService.MaxRetagWorkers)
+                .WithMessage($"Retag workers must be between 1 and {ConfigService.MaxRetagWorkers}.");
         }
 
         protected override MetadataProviderConfigResource ToResource(IConfigService model)

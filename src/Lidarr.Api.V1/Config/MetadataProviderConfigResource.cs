@@ -7,6 +7,7 @@ namespace Lidarr.Api.V1.Config
     {
         public string MetadataSource { get; set; }
         public WriteAudioTagsType WriteAudioTags { get; set; }
+        public int? RetagWorkers { get; set; }
         public bool ScrubAudioTags { get; set; }
         public bool EmbedCoverArt { get; set; }
     }
@@ -19,6 +20,7 @@ namespace Lidarr.Api.V1.Config
             {
                 MetadataSource = model.MetadataSource,
                 WriteAudioTags = model.WriteAudioTags,
+                RetagWorkers = model.RetagWorkers,
                 ScrubAudioTags = model.ScrubAudioTags,
                 EmbedCoverArt = model.EmbedCoverArt,
             };
