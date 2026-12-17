@@ -2,7 +2,7 @@ name: Lidarr Docker release
 
 on:
   push:
-    branches: ['release/4.0-ai.47']
+    branches: ['release/4.0-ai.48']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: 4.0.0.5292-ai.47
+      VERSION: 4.0.0.5292-ai.48
     steps:
       - uses: actions/checkout@v4
       - name: Build and smoke-test the Linux amd64 image
@@ -28,6 +28,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8686/ping; then
               api_key=$(docker exec lidarr-smoke cat /config/config.xml | sed -n 's:.*<ApiKey>\([^<]*\)</ApiKey>.*:\1:p')
               test -n "$api_key"
+              curl -fsS -H "X-Api-Key: $api_key" 'http://127.0.0.1:8686/api/v1/trackfile?unmapped=true' | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
               curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/artistfilemaintenance | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
               curl -fsS -H "X-Api-Key: $api_key" 'http://127.0.0.1:8686/api/v1/libraryaudit/export?status=all&kind=all' \
                 | python3 -c 'import csv, io, sys; rows = list(csv.reader(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig"))); assert len(rows) == 1 and rows[0][:3] == ["Finding ID", "Type", "Status"]'
@@ -40,9 +41,9 @@ jobs:
           done
           docker logs lidarr-smoke
           exit 1
-      - name: Test an SQLite upgrade from ai.46
+      - name: Test an SQLite upgrade from ai.47
         run: |
-          old_version=4.0.0.5292-ai.46
+          old_version=4.0.0.5292-ai.47
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$old_version/lidarr-ai-$old_version-amd64.tar.gz" | docker load
           docker volume create lidarr-upgrade
           trap 'docker rm -f lidarr-upgrade-test >/dev/null 2>&1 || true; docker volume rm lidarr-upgrade >/dev/null' EXIT
@@ -67,12 +68,12 @@ jobs:
             | python3 -c 'import json, sys; assert json.load(sys.stdin)["version"] == "4.0.0.5292"'
           curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/artistfilemaintenance \
             | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
-      - name: Test search, audit, download import, and retagging
+      - name: Test search, audit, download import, retagging, and lazy loading
         run: |
           docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0.405 \
             dotnet test src/NzbDrone.Core.Test/Lidarr.Core.Test.csproj -c Release -f net10.0 \
             -p:RuntimeIdentifiers=linux-x64 -p:SolutionDir=/src/src/ \
-            --filter 'FullyQualifiedName~IndexerSearchTests|FullyQualifiedName~MediaFiles.LibraryAudit|FullyQualifiedName~TrackImport.Identification|FullyQualifiedName~AudioTagServiceFixture|FullyQualifiedName~TrackedDownloadServiceFixture|FullyQualifiedName~CompletedDownloadServiceTests|FullyQualifiedName~DownloadedTracksImportServiceFixture|FullyQualifiedName~DownloadedAlbumsCommandServiceFixture|FullyQualifiedName~ManualImportGrabbedAlbumFixture|FullyQualifiedName~ImportDecisionMakerFixture'
+            --filter 'FullyQualifiedName~IndexerSearchTests|FullyQualifiedName~MediaFiles.LibraryAudit|FullyQualifiedName~TrackImport.Identification|FullyQualifiedName~AudioTagServiceFixture|FullyQualifiedName~TrackedDownloadServiceFixture|FullyQualifiedName~CompletedDownloadServiceTests|FullyQualifiedName~DownloadedTracksImportServiceFixture|FullyQualifiedName~DownloadedAlbumsCommandServiceFixture|FullyQualifiedName~ManualImportGrabbedAlbumFixture|FullyQualifiedName~ImportDecisionMakerFixture|FullyQualifiedName~Datastore.LazyLoadedConcurrencyFixture'
       - name: Package and publish the image
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,7 +85,7 @@ jobs:
           else
             gh release create "v$VERSION" "$archive" \
               --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
-              --notes-file docs/releases/ai.47.md
+              --notes-file docs/releases/ai.48.md
           fi
       - name: Publish image to GHCR
         env:

@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.47
+# Features — 4.0.0.5292-ai.48
+
+- Unmapped Files keeps one list request active at a time and combines file-update bursts into one refresh. Independent lazy database lookups can run concurrently.
 
 - Artist retag previews and manual retagging support 1–8 workers under Settings → Metadata, with 2 by default.
 

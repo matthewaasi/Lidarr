@@ -5,7 +5,8 @@ COPY package.json yarn.lock ./
 RUN npm install --global --force yarn@1.22.22 && yarn install --frozen-lockfile --network-timeout 120000
 COPY tsconfig.json ./
 COPY frontend/ frontend/
-RUN node node_modules/webpack/bin/webpack.js --config frontend/build/webpack.config.js --env production
+RUN node --test frontend/test/unmappedFilesRequests.test.cjs \
+    && node node_modules/webpack/bin/webpack.js --config frontend/build/webpack.config.js --env production
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS backend
 WORKDIR /src
@@ -18,7 +19,7 @@ RUN dotnet publish src/NzbDrone.Console/Lidarr.Console.csproj -c Release -f net1
     -p:RuntimeIdentifiers=linux-musl-x64 -p:SolutionDir=/src/src/ -p:AssemblyVersion=4.0.0.5292 -p:AssemblyConfiguration=nightly-ai -o /out
 
 FROM ghcr.io/linuxserver/lidarr:nightly-4.0.0.5294-ls234
-ARG FORK_VERSION=4.0.0.5292-ai.47
+ARG FORK_VERSION=4.0.0.5292-ai.48
 ARG VCS_REF=unknown
 RUN rm -rf /app/lidarr/bin && mkdir -p /app/lidarr/bin
 COPY --from=backend /out/ /app/lidarr/bin/
