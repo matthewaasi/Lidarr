@@ -6,12 +6,14 @@ import { createSelector } from 'reselect';
 import * as commandNames from 'Commands/commandNames';
 import withCurrentPage from 'Components/withCurrentPage';
 import { executeCommand } from 'Store/Actions/commandActions';
-import { deleteTrackFile, deleteTrackFiles, fetchTrackFiles, setTrackFilesSort, setTrackFilesTableOption } from 'Store/Actions/trackFileActions';
+import { deleteTrackFile, deleteTrackFiles, fetchUnmappedTrackFiles, setTrackFilesSort, setTrackFilesTableOption } from 'Store/Actions/trackFileActions';
 import createClientSideCollectionSelector from 'Store/Selectors/createClientSideCollectionSelector';
 import createCommandExecutingSelector from 'Store/Selectors/createCommandExecutingSelector';
 import createDimensionsSelector from 'Store/Selectors/createDimensionsSelector';
 import { registerPagePopulator, unregisterPagePopulator } from 'Utilities/pagePopulator';
 import UnmappedFilesTable from './UnmappedFilesTable';
+
+const refreshDelay = 100;
 
 function createMapStateToProps() {
   return createSelector(
@@ -55,7 +57,7 @@ function createMapDispatchToProps(dispatch, props) {
     },
 
     fetchUnmappedFiles() {
-      dispatch(fetchTrackFiles({ unmapped: true }));
+      return dispatch(fetchUnmappedTrackFiles({ unmapped: true }));
     },
 
     deleteUnmappedFile(id) {
@@ -85,25 +87,61 @@ function createMapDispatchToProps(dispatch, props) {
 }
 
 class UnmappedFilesTableConnector extends Component {
-
   //
   // Lifecycle
 
   componentDidMount() {
     registerPagePopulator(this.repopulate, ['trackFileUpdated']);
 
-    this.repopulate();
+    this.fetchUnmappedFiles();
   }
 
   componentWillUnmount() {
     unregisterPagePopulator(this.repopulate);
+
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
+    this.needsRefresh = false;
+
+    const activeRequest = this.activeRequest;
+    this.activeRequest = null;
+    activeRequest?.abortRequest();
   }
 
   //
   // Control
 
+  activeRequest = null;
+  refreshTimer = null;
+  needsRefresh = false;
+
   repopulate = () => {
-    this.props.fetchUnmappedFiles();
+    if (this.activeRequest) {
+      this.needsRefresh = true;
+    } else if (this.refreshTimer === null) {
+      this.refreshTimer = setTimeout(() => {
+        this.refreshTimer = null;
+        this.fetchUnmappedFiles();
+      }, refreshDelay);
+    }
+  };
+
+  fetchUnmappedFiles = () => {
+    const activeRequest = this.props.fetchUnmappedFiles();
+    this.activeRequest = activeRequest;
+
+    activeRequest.request.always(() => {
+      if (this.activeRequest !== activeRequest) {
+        return;
+      }
+
+      this.activeRequest = null;
+
+      if (this.needsRefresh) {
+        this.needsRefresh = false;
+        this.repopulate();
+      }
+    });
   };
 
   //

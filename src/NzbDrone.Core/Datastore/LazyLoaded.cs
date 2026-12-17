@@ -58,7 +58,7 @@ namespace NzbDrone.Core.Datastore
         {
         }
 
-        public object Clone()
+        public virtual object Clone()
         {
             return MemberwiseClone();
         }
@@ -73,7 +73,7 @@ namespace NzbDrone.Core.Datastore
     {
         private readonly Func<IDatabase, TParent, TChild> _query;
         private readonly Func<TParent, bool> _condition;
-        private readonly object _loadLock = new object();
+        private object _loadLock = new object();
 
         private IDatabase _database;
         private TParent _parent;
@@ -105,6 +105,14 @@ namespace NzbDrone.Core.Datastore
         {
             _database = database;
             _parent = (TParent)parent;
+        }
+
+        public override object Clone()
+        {
+            // Models cloned from the same mapping must not share a lock.
+            var clone = (LazyLoaded<TParent, TChild>)base.Clone();
+            clone._loadLock = new object();
+            return clone;
         }
 
         public override void LazyLoad()

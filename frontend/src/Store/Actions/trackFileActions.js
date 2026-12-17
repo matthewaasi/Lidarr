@@ -93,6 +93,7 @@ export const persistState = [
 // Actions Types
 
 export const FETCH_TRACK_FILES = 'trackFiles/fetchTrackFiles';
+export const FETCH_UNMAPPED_TRACK_FILES = 'trackFiles/fetchUnmappedTrackFiles';
 export const DELETE_TRACK_FILE = 'trackFiles/deleteTrackFile';
 export const DELETE_TRACK_FILES = 'trackFiles/deleteTrackFiles';
 export const UPDATE_TRACK_FILES = 'trackFiles/updateTrackFiles';
@@ -104,6 +105,7 @@ export const CLEAR_TRACK_FILES = 'trackFiles/clearTrackFiles';
 // Action Creators
 
 export const fetchTrackFiles = createThunk(FETCH_TRACK_FILES);
+export const fetchUnmappedTrackFiles = createThunk(FETCH_UNMAPPED_TRACK_FILES);
 export const deleteTrackFile = createThunk(DELETE_TRACK_FILE);
 export const deleteTrackFiles = createThunk(DELETE_TRACK_FILES);
 export const updateTrackFiles = createThunk(UPDATE_TRACK_FILES);
@@ -121,6 +123,7 @@ const deleteTrackFileHelper = createRemoveItemHandler(section, '/trackFile');
 
 export const actionHandlers = handleThunks({
   [FETCH_TRACK_FILES]: createFetchHandler(section, '/trackFile'),
+  [FETCH_UNMAPPED_TRACK_FILES]: createFetchHandler(section, '/trackFile', { returnRequest: true }),
 
   [DELETE_TRACK_FILE]: function(getState, payload, dispatch) {
     const {
