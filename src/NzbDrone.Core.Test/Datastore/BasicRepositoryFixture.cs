@@ -29,6 +29,7 @@ namespace NzbDrone.Core.Test.Datastore
                 .CreateListOfSize(5)
                 .All()
                 .With(x => x.Id = 0)
+                .With(x => x.IntervalSeconds = null)
                 .BuildList();
         }
 

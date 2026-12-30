@@ -18,8 +18,8 @@ namespace NzbDrone.Core.Test.MediaFilesTests.LibraryAudit
         [Test]
         public void postgres_audit_evidence_is_unbounded_and_dates_are_timezone_aware()
         {
-            using var provider = new ServiceCollection().AddFluentMigratorCore().ConfigureRunner(r => r.AddPostgres())
-                .Configure<SelectingGeneratorAccessorOptions>(options => options.GeneratorId = "Postgres").BuildServiceProvider();
+            using var provider = new ServiceCollection().AddFluentMigratorCore().ConfigureRunner(r => r.AddPostgres15_0())
+                .Configure<SelectingGeneratorAccessorOptions>(options => options.GeneratorId = "Postgres15_0").BuildServiceProvider();
             var generator = provider.GetRequiredService<IGeneratorAccessor>().Generator;
             var context = new FluentMigrator.Infrastructure.MigrationContext(new Mock<IQuerySchema>().Object, provider, null);
             var previous = MigrationContext.Current;

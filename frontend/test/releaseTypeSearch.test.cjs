@@ -66,7 +66,7 @@ function instance(extra = {}) {
     artistId: 1,
     searchAlbumIds: [10, 14],
     isSearching: false,
-    queueAlbumSearch: async () => {},
+    queueSearch: async () => {},
     ...extra
   });
   component.setState = (update) => Object.assign(component.state, update);
@@ -103,7 +103,7 @@ test('other artists, other sections, and finished/failed searches do not lock th
 test('single click sends one native AlbumSearch command; rapid double clicks cannot duplicate it', async () => {
   let finish;
   const payloads = [];
-  const component = instance({ queueAlbumSearch: (payload) => {
+  const component = instance({ queueSearch: (payload) => {
     payloads.push(payload);
     return new Promise((resolve) => { finish = resolve; });
   } });
@@ -112,28 +112,28 @@ test('single click sends one native AlbumSearch command; rapid double clicks can
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].name, names.ALBUM_SEARCH);
   assert.deepEqual(Array.from(payloads[0].albumIds), [10, 14]);
-  assert.equal(component.state.isQueueingSearch, true);
+  assert.equal(Boolean(component.state.queueingSearchName), true);
   finish();
   await first;
-  assert.equal(component.state.isQueueingSearch, false);
+  assert.equal(Boolean(component.state.queueingSearchName), false);
 });
 
 test('empty sections and already-running searches cannot submit', async () => {
   let calls = 0;
-  const queueAlbumSearch = () => { calls++; };
-  await instance({ searchAlbumIds: [], queueAlbumSearch }).onSearchPress();
-  await instance({ isSearching: true, queueAlbumSearch }).onSearchPress();
+  const queueSearch = () => { calls++; };
+  await instance({ searchAlbumIds: [], queueSearch }).onSearchPress();
+  await instance({ isSearching: true, queueSearch }).onSearchPress();
   assert.equal(calls, 0);
 });
 
 test('queue failure is visible and releases the click guard so the user can retry', async () => {
   let fail = true;
-  const component = instance({ queueAlbumSearch: async () => {
+  const component = instance({ queueSearch: async () => {
     if (fail) throw Error('HTTP 503');
   } });
   await component.onSearchPress();
   assert.equal(component.state.searchError, true);
-  assert.equal(component.state.isQueueingSearch, false);
+  assert.equal(Boolean(component.state.queueingSearchName), false);
   fail = false;
   await component.onSearchPress();
   assert.equal(component.state.searchError, false);
@@ -141,7 +141,7 @@ test('queue failure is visible and releases the click guard so the user can retr
 
 test('late completion from an old artist cannot clear a new artist search', async () => {
   const finishes = [];
-  const component = instance({ queueAlbumSearch: () => new Promise((resolve) => finishes.push(resolve)) });
+  const component = instance({ queueSearch: () => new Promise((resolve) => finishes.push(resolve)) });
   const first = component.onSearchPress();
   const previous = component.props;
   component.props = { ...previous, artistId: 2, searchAlbumIds: [13] };
@@ -149,15 +149,15 @@ test('late completion from an old artist cannot clear a new artist search', asyn
   const second = component.onSearchPress();
   finishes[0]();
   await first;
-  assert.equal(component.state.isQueueingSearch, true);
+  assert.equal(Boolean(component.state.queueingSearchName), true);
   finishes[1]();
   await second;
-  assert.equal(component.state.isQueueingSearch, false);
+  assert.equal(Boolean(component.state.queueingSearchName), false);
 });
 
 test('unmounted headers do not receive state updates when a request finishes', async () => {
   let finish;
-  const component = instance({ queueAlbumSearch: () => new Promise((resolve) => { finish = resolve; }) });
+  const component = instance({ queueSearch: () => new Promise((resolve) => { finish = resolve; }) });
   const request = component.onSearchPress();
   component.componentWillUnmount();
   component.setState = () => assert.fail('setState after unmount');
@@ -174,6 +174,7 @@ const ui = load('Artist/Details/ArtistDetailsSeason.js', {
   'Components/Label': stub,
   'Components/Link/IconButton': stub,
   'Components/Link/Link': stub,
+  'Components/Link/SpinnerButton': stub,
   'Components/Link/SpinnerIconButton': spinner,
   'Components/MonitorToggleButton': stub,
   'Components/Table/Table': stub,
@@ -197,7 +198,7 @@ function nodes(element) {
 }
 
 test('search button remains available when the section is collapsed, and exposes an accessible label', () => {
-  const component = new ui({ items: [], columns: [], searchAlbumIds: [10], isExpanded: false, isSearching: false, searchError: false, label: 'Album' });
+  const component = new ui({ items: [], columns: [], searchAlbumIds: [10], isExpanded: false, isQueueingSearch: false, isSearching: false, searchError: false, label: 'Album' });
   const button = nodes(component.render()).find((element) => element.type === spinner);
   assert.ok(button);
   assert.equal(button.props.isDisabled, false);

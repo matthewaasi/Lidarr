@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Dapper;
 using NzbDrone.Common;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Messaging.Events;
@@ -14,6 +15,8 @@ namespace NzbDrone.Core.MediaFiles
         List<TrackFile> GetFilesByAlbum(int albumId);
         List<TrackFile> GetFilesByRelease(int releaseId);
         List<TrackFile> GetUnmappedFiles();
+        List<TrackFile> GetUnmappedByIds(List<int> ids);
+        (List<TrackFile> Files, int Total) GetUnmappedPage(int page, int pageSize, string sortKey, bool descending, string search, System.Threading.CancellationToken token);
         List<TrackFile> GetFilesWithBasePath(string path);
         List<TrackFile> GetFileWithPath(List<string> paths);
         TrackFile GetFileWithPath(string path);
@@ -85,6 +88,47 @@ namespace NzbDrone.Core.MediaFiles
             return Query(Builder().LeftJoin<Track, AlbumRelease>((t, r) => t.AlbumReleaseId == r.Id)
                          .Where<AlbumRelease>(r => r.Monitored == true)
                          .Where<TrackFile>(f => f.AlbumId == albumId));
+        }
+
+        public (List<TrackFile> Files, int Total) GetUnmappedPage(int page, int pageSize, string sortKey, bool descending, string search, System.Threading.CancellationToken token)
+        {
+            var column = sortKey switch
+            {
+                "size" => "Size",
+                "dateAdded" => "DateAdded",
+                "quality" => "Quality",
+                _ => "Path"
+            };
+            var direction = descending ? "DESC" : "ASC";
+            var where = Unmapped;
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                where += """ AND LOWER(f."Path") LIKE LOWER(@pattern) ESCAPE '!' """;
+            }
+
+            var pattern = "%" + search?.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
+            using var connection = _database.OpenConnection();
+            var total = connection.ExecuteScalar<int>(new CommandDefinition("SELECT COUNT(*) " + where, new { pattern }, cancellationToken: token));
+            token.ThrowIfCancellationRequested();
+            var offset = System.Math.Min((long)page - 1, System.Math.Max(0, total - 1) / pageSize) * pageSize;
+            var sql = $"""
+                SELECT f."Id", f."AlbumId", f."Path", f."Size", f."DateAdded", f."Quality"
+                {where} ORDER BY f."{column}" {direction}, f."Id" LIMIT @pageSize OFFSET @offset
+                """;
+            return (connection.Query<TrackFile>(new CommandDefinition(sql, new { pattern, pageSize, offset }, cancellationToken: token)).ToList(), total);
+        }
+
+        private const string Unmapped = """
+            FROM "TrackFiles" f WHERE NOT EXISTS
+            (SELECT 1 FROM "Tracks" t WHERE t."TrackFileId" = f."Id")
+            """;
+
+        public List<TrackFile> GetUnmappedByIds(List<int> ids)
+        {
+            using var connection = _database.OpenConnection();
+            var predicate = _database.DatabaseType == DatabaseType.PostgreSQL ? "= ANY(@batch)" : "IN @batch";
+            var sql = "SELECT f.* " + Unmapped + " AND f.\"Id\" " + predicate;
+            return ids.Distinct().Chunk(500).SelectMany(batch => connection.Query<TrackFile>(sql, new { batch })).ToList();
         }
 
         public List<TrackFile> GetUnmappedFiles()

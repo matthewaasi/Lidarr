@@ -105,6 +105,24 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void unmapped_page_and_selection_use_track_links_instead_of_album_ids()
+        {
+            var files = Db.All<TrackFile>().OrderBy(f => f.Id).ToList();
+            var retained = files.Last();
+            retained.AlbumId = _album.Id;
+            retained.Path = "unmapped_100%.flac";
+            Subject.Update(retained);
+            var page = Subject.GetUnmappedPage(1, 2, "size", true, null, default);
+            page.Total.Should().Be(5);
+            page.Files.Should().HaveCount(2);
+            var filtered = Subject.GetUnmappedPage(2, 2, "path", false, "_100%", default);
+            filtered.Total.Should().Be(1);
+            filtered.Files.Single().Id.Should().Be(retained.Id);
+            filtered.Files.Single().Quality.Should().NotBeNull();
+            Subject.GetUnmappedByIds(new List<int> { retained.Id, files.First().Id }).Single().Id.Should().Be(retained.Id);
+        }
+
+        [Test]
         public void get_files_by_release()
         {
             VerifyData();

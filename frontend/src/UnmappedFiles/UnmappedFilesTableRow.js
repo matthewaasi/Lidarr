@@ -148,9 +148,7 @@ class UnmappedFilesTableRow extends Component {
                   key={name}
                   className={styles[name]}
                 >
-                  <TrackQuality
-                    quality={quality}
-                  />
+                  {quality?.quality ? <TrackQuality quality={quality} /> : 'Unknown'}
                 </VirtualTableRowCell>
               );
             }
@@ -221,7 +219,7 @@ UnmappedFilesTableRow.propTypes = {
   id: PropTypes.number.isRequired,
   path: PropTypes.string.isRequired,
   size: PropTypes.number.isRequired,
-  quality: PropTypes.object.isRequired,
+  quality: PropTypes.object,
   dateAdded: PropTypes.string.isRequired,
   columns: PropTypes.arrayOf(PropTypes.object).isRequired,
   isSelected: PropTypes.bool,

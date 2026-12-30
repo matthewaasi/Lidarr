@@ -317,23 +317,24 @@ namespace NzbDrone.Core.MediaFiles
         {
             if (message.TrackFileIds != null)
             {
-                RetryUnmappedFiles(message.TrackFileIds);
+                RetryUnmappedFiles(message.TrackFileIds, message.CancellationToken);
                 return;
             }
 
             Scan(message.Folders, message.Filter, message.AddNewArtists, message.ArtistIds, message.CancellationToken);
         }
 
-        private void RetryUnmappedFiles(List<int> trackFileIds)
+        private void RetryUnmappedFiles(List<int> trackFileIds, CancellationToken token)
         {
-            var selectedIds = trackFileIds.ToHashSet();
-            var unmappedFiles = _mediaFileService.GetUnmappedFiles()
-                .Where(file => selectedIds.Count == 0 || selectedIds.Contains(file.Id))
-                .ToList();
+            token.ThrowIfCancellationRequested();
+            var unmappedFiles = trackFileIds.Count == 0
+                ? _mediaFileService.GetUnmappedFiles()
+                : _mediaFileService.GetUnmappedByIds(trackFileIds);
 
             var files = new List<IFileInfo>();
             foreach (var file in unmappedFiles)
             {
+                token.ThrowIfCancellationRequested();
                 if (_rootFolderService.GetBestRootFolder(file.Path) == null)
                 {
                     _logger.Debug("Skipping automatic import for {0}: outside configured root folders", file.Path);
@@ -360,10 +361,12 @@ namespace NzbDrone.Core.MediaFiles
             {
                 Filter = FilterFilesType.None,
                 IncludeExisting = true,
-                AddNewArtists = false
+                AddNewArtists = false,
+                CancellationToken = token
             };
 
             var decisions = _importDecisionMaker.GetImportDecisions(files, null, null, config);
+            token.ThrowIfCancellationRequested();
             var results = _importApprovedTracks.Import(decisions, false);
 
             foreach (var result in results.Where(result => result.Errors.Count > 0))

@@ -2,7 +2,7 @@ name: Lidarr Docker release
 
 on:
   push:
-    branches: ['release/4.0-ai.48']
+    branches: ['release/4.0-ai.49']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VERSION: 4.0.0.5292-ai.48
+      VERSION: 4.0.0.5292-ai.49
     steps:
       - uses: actions/checkout@v4
       - name: Build and smoke-test the Linux amd64 image
@@ -35,15 +35,16 @@ jobs:
               curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/config/identification | python3 -c 'import json, sys; assert json.load(sys.stdin)["aiApproveRecordingMatches"] is False'
               curl -fsS -H "X-Api-Key: $api_key" http://127.0.0.1:8686/api/v1/config/metadataprovider | python3 -c 'import json, sys; assert json.load(sys.stdin)["retagWorkers"] == 2'
               docker exec --user abc --workdir /app/lidarr/bin lidarr-smoke /app/lidarr/bin/fpcalc -version
+              curl -fsS -H "X-Api-Key: $api_key" 'http://127.0.0.1:8686/api/v1/trackfile/unmapped?page=1&pageSize=100' | python3 -c 'import json, sys; data = json.load(sys.stdin); assert data["totalRecords"] == 0 and data["records"] == []'
               exit 0
             fi
             sleep 2
           done
           docker logs lidarr-smoke
           exit 1
-      - name: Test an SQLite upgrade from ai.47
+      - name: Test an SQLite upgrade from ai.48
         run: |
-          old_version=4.0.0.5292-ai.47
+          old_version=4.0.0.5292-ai.48
           curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$old_version/lidarr-ai-$old_version-amd64.tar.gz" | docker load
           docker volume create lidarr-upgrade
           trap 'docker rm -f lidarr-upgrade-test >/dev/null 2>&1 || true; docker volume rm lidarr-upgrade >/dev/null' EXIT
@@ -73,7 +74,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0.405 \
             dotnet test src/NzbDrone.Core.Test/Lidarr.Core.Test.csproj -c Release -f net10.0 \
             -p:RuntimeIdentifiers=linux-x64 -p:SolutionDir=/src/src/ \
-            --filter 'FullyQualifiedName~IndexerSearchTests|FullyQualifiedName~MediaFiles.LibraryAudit|FullyQualifiedName~TrackImport.Identification|FullyQualifiedName~AudioTagServiceFixture|FullyQualifiedName~TrackedDownloadServiceFixture|FullyQualifiedName~CompletedDownloadServiceTests|FullyQualifiedName~DownloadedTracksImportServiceFixture|FullyQualifiedName~DownloadedAlbumsCommandServiceFixture|FullyQualifiedName~ManualImportGrabbedAlbumFixture|FullyQualifiedName~ImportDecisionMakerFixture|FullyQualifiedName~Datastore.LazyLoadedConcurrencyFixture'
+            --filter 'FullyQualifiedName~IndexerSearchTests|FullyQualifiedName~MediaFilesTests.LibraryAudit|FullyQualifiedName~MediaFileRepositoryFixture|FullyQualifiedName~DiskScanServiceTests|FullyQualifiedName~BasicRepositoryFixture|FullyQualifiedName~SinglesPostgresMigrationFixture|FullyQualifiedName~ConfigServiceFixture|FullyQualifiedName~TrackImport.Identification|FullyQualifiedName~AudioTagServiceFixture|FullyQualifiedName~TrackedDownloadServiceFixture|FullyQualifiedName~CompletedDownloadServiceTests|FullyQualifiedName~DownloadedTracksImportServiceFixture|FullyQualifiedName~DownloadedAlbumsCommandServiceFixture|FullyQualifiedName~ManualImportGrabbedAlbumFixture|FullyQualifiedName~ImportDecisionMakerFixture|FullyQualifiedName~Datastore.LazyLoadedConcurrencyFixture'
       - name: Package and publish the image
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,7 +86,7 @@ jobs:
           else
             gh release create "v$VERSION" "$archive" \
               --target "$GITHUB_SHA" --title "Lidarr $VERSION" \
-              --notes-file docs/releases/ai.48.md
+              --notes-file docs/releases/ai.49.md
           fi
       - name: Publish image to GHCR
         env:
@@ -94,5 +95,5 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
           docker tag "lidarr-ai:$VERSION" "ghcr.io/${GITHUB_REPOSITORY,,}:latest"
           docker tag "lidarr-ai:$VERSION" "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
-          docker push "ghcr.io/${GITHUB_REPOSITORY,,}:latest"
           docker push "ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
+          docker push "ghcr.io/${GITHUB_REPOSITORY,,}:latest"

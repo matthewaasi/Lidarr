@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { Component } from 'react';
 import Alert from 'Components/Alert';
+import ConfirmModal from 'Components/Modal/ConfirmModal';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
@@ -32,6 +33,7 @@ class UnmappedFilesTable extends Component {
     this.state = {
       allSelected: false,
       allUnselected: false,
+      pendingDelete: null,
       lastToggled: null,
       selectedState: {}
     };
@@ -125,7 +127,7 @@ class UnmappedFilesTable extends Component {
   onDeleteUnmappedFilesPress = () => {
     const selectedIds = this.getSelectedIds();
 
-    this.props.deleteUnmappedFiles(selectedIds);
+    this.setState({ pendingDelete: selectedIds });
   };
 
   onRetryAutomaticImportPress = () => {
@@ -188,30 +190,40 @@ class UnmappedFilesTable extends Component {
       selectedState
     } = this.state;
 
+    const { page, pageSize, totalRecords, search, onQueryChange, onRefresh, deleteError } = this.props;
+    const { pendingDelete } = this.state;
+    const pages = Math.max(1, Math.ceil(totalRecords / pageSize));
     const selectedTrackFileIds = this.getSelectedIds();
+    const busy = isFetching || isDeleting || !!error || isScanningFolders;
 
     return (
       <PageContent title={translate('UnmappedFiles')}>
         <PageToolbar>
           <PageToolbarSection>
             <PageToolbarButton
-              label={translate('RetryAutomaticImport')}
+              label={`Retry Selected (${selectedTrackFileIds.length})`}
               iconName={icons.REFRESH}
-              isDisabled={isFetching || !!error || !items.length || isScanningFolders}
+              isDisabled={busy || !selectedTrackFileIds.length}
               isSpinning={isRetryingAutomaticImport}
               onPress={this.onRetryAutomaticImportPress}
             />
             <PageToolbarButton
+              label="Retry All"
+              iconName={icons.REFRESH}
+              isDisabled={busy || !totalRecords || !!search}
+              onPress={() => this.props.onRetryAutomaticImportPress([])}
+            />
+            <PageToolbarButton
               label={translate('AddMissing')}
               iconName={icons.ADD_MISSING_ARTISTS}
-              isDisabled={isRetryingAutomaticImport || (isPopulated && !error && !items.length)}
+              isDisabled={busy || !items.length || !!search}
               isSpinning={isScanningFolders && !isRetryingAutomaticImport}
               onPress={onAddMissingArtistsPress}
             />
             <PageToolbarButton
               label={translate('DeleteSelected')}
               iconName={icons.DELETE}
-              isDisabled={selectedTrackFileIds.length === 0}
+              isDisabled={busy || selectedTrackFileIds.length === 0}
               isSpinning={isDeleting}
               onPress={this.onDeleteUnmappedFilesPress}
             />
@@ -232,6 +244,38 @@ class UnmappedFilesTable extends Component {
           </PageToolbarSection>
         </PageToolbar>
 
+        <ConfirmModal
+          isOpen={!!pendingDelete}
+          title="Delete unmapped files"
+          message={`Delete ${pendingDelete?.length || 0} selected files from disk? This may be permanent.`}
+          kind={kinds.DANGER}
+          confirmLabel={translate('Delete')}
+          onCancel={() => this.setState({ pendingDelete: null })}
+          onConfirm={() => {
+            this.setState({ pendingDelete: null });
+            if (!isDeleting && pendingDelete) {
+              deleteUnmappedFiles(pendingDelete);
+            }
+          }}
+        />
+        <form style={{ padding: '8px 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onQueryChange({ page: 1, search: event.currentTarget.elements.query.value.trim() });
+          }}
+        >
+          <input name="query" type="search" aria-label="Filter by file path" placeholder="Filter by file path" />
+          <button type="submit">Search</button>
+          <button type="button" disabled={isFetching} onClick={onRefresh}>Refresh</button>
+          <button type="button" disabled={isFetching || page <= 1} onClick={() => onQueryChange({ page: page - 1 })}>Previous</button>
+          <span>Page {page} of {pages} · {totalRecords} files</span>
+          <button type="button" disabled={isFetching || page >= pages} onClick={() => onQueryChange({ page: page + 1 })}>Next</button>
+          <select aria-label="Files per page" value={pageSize} onChange={(event) => onQueryChange({ pageSize: Number(event.target.value), page: 1 })}>
+            {[100, 250, 500, 1000].map((size) => <option key={size} value={size}>{size} per page</option>)}
+          </select>
+        </form>
+        {error && <Alert kind={kinds.DANGER}>Unable to load unmapped files ({error.status || error.statusText || 'connection failed'}). {error.responseJSON?.message} <button type="button" onClick={onRefresh}>Retry</button></Alert>}
+        {deleteError && <Alert kind={kinds.DANGER}>{deleteError.responseJSON?.message || 'Deletion failed. Refresh and check the remaining files.'}</Alert>}
         <PageContentBody ref={this.scrollerRef} >
           {
             isFetching && !isPopulated &&
@@ -241,13 +285,12 @@ class UnmappedFilesTable extends Component {
           {
             isPopulated && !error && !items.length &&
               <Alert kind={kinds.INFO}>
-                Success! My work is done, all files on disk are matched to known tracks.
+                {search ? 'No files match this search.' : 'No unmapped files found.'}
               </Alert>
           }
 
           {
             isPopulated &&
-            !error &&
             !!items.length &&
             this.scrollerRef.current ?
               <VirtualTable
@@ -282,6 +325,12 @@ class UnmappedFilesTable extends Component {
 }
 
 UnmappedFilesTable.propTypes = {
+  page: PropTypes.number.isRequired,
+  pageSize: PropTypes.number.isRequired,
+  totalRecords: PropTypes.number.isRequired,
+  search: PropTypes.string.isRequired,
+  onRefresh: PropTypes.func.isRequired,
+  onQueryChange: PropTypes.func.isRequired,
   isFetching: PropTypes.bool.isRequired,
   isPopulated: PropTypes.bool.isRequired,
   isDeleting: PropTypes.bool.isRequired,

@@ -30,13 +30,7 @@ function harness() {
   const actions = [];
   const populator = load('Utilities/pagePopulator.js');
 
-  const createFetchHandler = load('Store/Actions/Creators/createFetchHandler.js', {
-    'redux-batched-actions': { batchActions: (batch) => ({ type: 'batch', batch }) },
-    '../baseActions': {
-      set: (payload) => ({ type: 'set', ...payload }),
-      update: (payload) => ({ type: 'update', ...payload })
-    },
-    'Utilities/createAjaxRequest': (options) => {
+  const ajax = (options) => {
       const success = [];
       const failure = [];
       const request = {
@@ -45,22 +39,20 @@ function harness() {
         done(callback) { success.push(callback); },
         fail(callback) { failure.push(callback); },
         always(callback) { success.push(callback); failure.push(callback); },
-        resolve(data = []) { success.forEach((callback) => callback(data)); },
+        resolve(data = { records: [], totalRecords: 0 }) { success.forEach((callback) => callback(data)); },
         reject(error = { status: 500 }) { failure.forEach((callback) => callback(error)); }
       };
       requests.push(request);
       return { request, abortRequest: () => { request.aborted = true; } };
-    }
-  }).default;
-  const fetch = createFetchHandler('trackFiles', '/trackFile', { returnRequest: true });
-  const fetchTrackFiles = (payload) => payload;
+    };
 
   const { Connector, mapDispatch } = load('UnmappedFiles/UnmappedFilesTableConnector.js', {
     'react-redux': { connect: (_, mapDispatch) => (Connector) => ({ Connector, mapDispatch }) },
     'Commands/commandNames': {},
     'Components/withCurrentPage': (Connector) => Connector,
     'Store/Actions/commandActions': {},
-    'Store/Actions/trackFileActions': { fetchTrackFiles, fetchUnmappedTrackFiles: fetchTrackFiles },
+    'Store/Actions/trackFileActions': {},
+    'Utilities/createAjaxRequest': ajax,
     'Store/Selectors/createClientSideCollectionSelector': {},
     'Store/Selectors/createCommandExecutingSelector': {},
     'Store/Selectors/createDimensionsSelector': {},
@@ -75,11 +67,17 @@ function harness() {
     clearTimeout: (id) => timers.delete(id)
   }).default;
 
-  const connector = new Connector(mapDispatch((payload) => fetch(null, payload, (action) => actions.push(action))));
+  const connector = new Connector(mapDispatch((action) => actions.push(action)));
+  connector.setState = (patch, callback) => {
+    actions.push(patch);
+    Object.assign(connector.state, patch);
+    callback?.();
+  };
   connector.componentDidMount();
 
   return {
     requests,
+    connector,
     actions,
     trackFilesUpdated(count) {
       for (let index = 0; index < count; index++) {
@@ -98,8 +96,8 @@ function harness() {
 test('updates during the initial request produce one follow-up after it completes', () => {
   const page = harness();
   assert.equal(page.requests.length, 1);
-  assert.equal(page.requests[0].options.url, '/trackFile');
-  assert.equal(page.requests[0].options.data.unmapped, true);
+  assert.equal(page.requests[0].options.url, '/trackFile/unmapped');
+  assert.equal(page.requests[0].options.data.pageSize, 250);
 
   page.trackFilesUpdated(100);
   page.flushTimers();
@@ -156,4 +154,38 @@ test('unmount cancels a scheduled refresh before it starts', () => {
   page.unmount();
   page.flushTimers();
   assert.equal(page.requests.length, 1);
+});
+
+test('retained album IDs stay visible and refresh failures preserve results', () => {
+  const page = harness();
+  const records = [{ id: 4, albumId: 22 }];
+  page.requests[0].resolve({ records, totalRecords: 1 });
+  assert.equal(page.connector.state.items, records);
+  page.trackFilesUpdated(1);
+  page.flushTimers();
+  page.requests[1].reject();
+  assert.equal(page.connector.state.error.status, 500);
+  assert.equal(page.connector.state.items, records);
+  page.connector.repopulate();
+  page.flushTimers();
+  page.requests[2].resolve();
+  assert.equal(page.connector.state.error, null);
+  page.unmount();
+});
+
+test('changing queries cancels old requests and deletion uses the guarded endpoint', () => {
+  const page = harness();
+  page.connector.changeQuery({ page: 2, search: 'live' });
+  assert.equal(page.requests[0].aborted, true);
+  assert.equal(page.requests[1].options.data.page, 2);
+  page.requests[0].resolve({ records: [{ id: 99 }], totalRecords: 1 });
+  assert.equal(page.connector.state.items.length, 0);
+  page.requests[1].resolve();
+  page.connector.deleteFiles([42]);
+  assert.equal(page.requests[2].options.method, 'DELETE');
+  assert.equal(page.requests[2].options.url, '/trackFile/unmapped');
+  assert.deepEqual(JSON.parse(page.requests[2].options.data).trackFileIds, [42]);
+  page.requests[2].reject({ status: 409 });
+  assert.equal(page.connector.state.deleteError.status, 409);
+  page.unmount();
 });

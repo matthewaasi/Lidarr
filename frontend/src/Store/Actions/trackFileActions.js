@@ -1,7 +1,6 @@
 import _ from 'lodash';
 import { createAction } from 'redux-actions';
 import { batchActions } from 'redux-batched-actions';
-import albumEntities from 'Album/albumEntities';
 import { sortDirections } from 'Helpers/Props';
 import { createThunk, handleThunks } from 'Store/thunks';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
@@ -126,22 +125,17 @@ export const actionHandlers = handleThunks({
   [FETCH_UNMAPPED_TRACK_FILES]: createFetchHandler(section, '/trackFile', { returnRequest: true }),
 
   [DELETE_TRACK_FILE]: function(getState, payload, dispatch) {
-    const {
-      id: trackFileId,
-      albumEntity = albumEntities.ALBUMS
-    } = payload;
-
-    const albumSection = _.last(albumEntity.split('.'));
+    const { id: trackFileId } = payload;
     const deletePromise = deleteTrackFileHelper(getState, payload, dispatch);
 
     deletePromise.done(() => {
-      const albums = getState().albums.items;
-      const tracksWithRemovedFiles = _.filter(albums, { trackFileId });
+      const tracks = getState().tracks.items;
+      const tracksWithRemovedFiles = _.filter(tracks, { trackFileId });
 
       dispatch(batchActions([
         ...tracksWithRemovedFiles.map((track) => {
           return updateItem({
-            section: albumSection,
+            section: 'tracks',
             ...track,
             trackFileId: 0,
             hasFile: false

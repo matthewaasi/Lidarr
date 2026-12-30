@@ -25,6 +25,8 @@ namespace NzbDrone.Core.MediaFiles
         List<TrackFile> GetFilesByAlbum(int albumId);
         List<TrackFile> GetFilesByRelease(int releaseId);
         List<TrackFile> GetUnmappedFiles();
+        List<TrackFile> GetUnmappedByIds(List<int> ids);
+        (List<TrackFile> Files, int Total) GetUnmappedPage(int page, int pageSize, string sortKey, bool descending, string search, System.Threading.CancellationToken token);
         List<IFileInfo> FilterUnchangedFiles(List<IFileInfo> files, FilterFilesType filter);
         TrackFile Get(int id);
         List<TrackFile> Get(IEnumerable<int> ids);
@@ -195,6 +197,16 @@ namespace NzbDrone.Core.MediaFiles
         public List<TrackFile> GetFilesByRelease(int releaseId)
         {
             return _mediaFileRepository.GetFilesByRelease(releaseId);
+        }
+
+        public (List<TrackFile> Files, int Total) GetUnmappedPage(int page, int pageSize, string sortKey, bool descending, string search, System.Threading.CancellationToken token)
+        {
+            return _mediaFileRepository.GetUnmappedPage(page, pageSize, sortKey, descending, search, token);
+        }
+
+        public List<TrackFile> GetUnmappedByIds(List<int> ids)
+        {
+            return _mediaFileRepository.GetUnmappedByIds(ids);
         }
 
         public List<TrackFile> GetUnmappedFiles()

@@ -1,4 +1,6 @@
-# Features — 4.0.0.5292-ai.48
+# Features — 4.0.0.5292-ai.49
+
+- Unmapped Files supports path search, server paging, separate retry controls and guarded deletion.
 
 - Unmapped Files keeps one list request active at a time and combines file-update bursts into one refresh. Independent lazy database lookups can run concurrently.
 

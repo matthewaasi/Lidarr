@@ -30,8 +30,8 @@ const QueueConnector = load('Activity/Queue/QueueConnector.js', {
   'Store/Actions/queueActions': {},
   'Store/Selectors/createClientSideCollectionSelector': { createCustomFiltersSelector: () => () => [] },
   'Store/Selectors/createCommandExecutingSelector': () => () => false,
-  'Utilities/Object/hasDifferentItems': { default: hasDifferentItems },
-  'Utilities/Object/selectUniqueIds': { default: selectUniqueIds },
+  'Utilities/Object/hasDifferentItems': hasDifferentItems,
+  'Utilities/Object/selectUniqueIds': selectUniqueIds,
   'Utilities/pagePopulator': { registerPagePopulator: () => {}, unregisterPagePopulator: () => {} },
   './Queue': () => null
 }).default;
@@ -55,7 +55,7 @@ function run(prevProps, nextProps) {
 
   connector.props = makeProps(nextProps);
   connector.componentDidUpdate(makeProps(prevProps));
-  return calls;
+  return structuredClone(calls);
 }
 
 test('restored queue items with unchanged ids still fetch their albums', () => {

@@ -81,7 +81,7 @@ namespace Lidarr.Api.V1.TrackFiles
             if (unmapped.HasValue && unmapped.Value)
             {
                 var files = _mediaFileService.GetUnmappedFiles();
-                return files.ConvertAll(f => MapToResource(f));
+                return files.ConvertAll(f => f.ToResource());
             }
 
             if (artistId.HasValue && !albumIds.Any())
@@ -177,6 +177,51 @@ namespace Lidarr.Api.V1.TrackFiles
             {
                 _mediaFileDeletionService.DeleteTrackFile(trackFile, "Unmapped_Files");
             }
+        }
+
+        [HttpGet("unmapped")]
+        public object Unmapped(int page = 1, int pageSize = 250, string sortKey = "path", bool descending = false, string search = null)
+        {
+            if (page < 1 || pageSize < 1 || pageSize > 1000)
+            {
+                throw new BadRequestException("Invalid page or page size");
+            }
+
+            var result = _mediaFileService.GetUnmappedPage(page, pageSize, sortKey, descending, search, HttpContext.RequestAborted);
+            return new
+            {
+                totalRecords = result.Total,
+                records = result.Files.Select(f => new { f.Id, f.AlbumId, f.Path, f.Size, f.DateAdded, f.Quality }).ToList()
+            };
+        }
+
+        [HttpDelete("unmapped")]
+        public object DeleteUnmapped([FromBody] TrackFileListResource resource)
+        {
+            var ids = resource?.TrackFileIds?.Distinct().ToList();
+            if (ids == null || ids.Count == 0 || ids.Count > 1000)
+            {
+                throw new BadRequestException("Select between 1 and 1000 files");
+            }
+
+            var files = _mediaFileService.GetUnmappedByIds(ids);
+            if (files.Count != ids.Count)
+            {
+                throw new NzbDroneClientException(HttpStatusCode.Conflict, "Selection changed. Refresh and check the files again.");
+            }
+
+            foreach (var file in files)
+            {
+                var current = _mediaFileService.GetUnmappedByIds(new List<int> { file.Id }).SingleOrDefault();
+                if (current == null || current.Path != file.Path)
+                {
+                    throw new NzbDroneClientException(HttpStatusCode.Conflict, "Deletion stopped because a file changed. Refresh the list.");
+                }
+
+                _mediaFileDeletionService.DeleteTrackFile(current, "Unmapped_Files");
+            }
+
+            return new { };
         }
 
         [HttpDelete("bulk")]
